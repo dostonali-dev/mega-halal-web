@@ -1,13 +1,16 @@
 // DIQQAT: bu fayl faqat server tomonida (API route'larda) ishlatilishi kerak!
 //
-// Solapi SMS yuborish kaliti uchun doimiy IP manzilini ro'yxatga olish
-// MAJBURIY ("barcha IP" ruxsat etilmaydi). Vercel esa doimiy IP bermaydi
-// (statik IP faqat Pro/Enterprise rejada, qo'shimcha to'lov evaziga).
-// Shu sababli Solapi'ga to'g'ridan-to'g'ri emas, balki doimiy IP'li alohida
-// "relay" server orqali murojaat qilamiz (qarang: sms-relay/server.js).
+// Solapi'ga to'g'ridan-to'g'ri, o'rnatilgan "solapi" npm paketi orqali
+// murojaat qilamiz. Eslatma: avval bu yerda alohida "relay" server
+// (qarang: sms-relay/) orqali yuborilardi, chunki Solapi IP whitelisting
+// talab qiladi deb o'ylangan edi — bu noto'g'ri bo'lib chiqdi: hisobdagi
+// API kalit barcha IP manzillardan foydalanishga ruxsat beradi, shuning
+// uchun relay serverga ehtiyoj yo'q.
 //
-// SMS_RELAY_URL hech qachon "NEXT_PUBLIC_" prefiksi bilan yozilmasin va
+// SOLAPI_API_SECRET hech qachon "NEXT_PUBLIC_" prefiksi bilan yozilmasin va
 // client componentlarga import qilinmasin.
+
+import { SolapiMessageService } from "solapi";
 
 // Telefon raqamini Solapi kutgan formatga keltiradi: faqat raqamlar
 // (masalan "010-1234-5678" -> "01012345678").
@@ -15,34 +18,46 @@ function normalizePhone(phone: string) {
   return phone.replace(/[^0-9]/g, "");
 }
 
-export async function sendSms(phone: string, text: string) {
-  const relayUrl = process.env.SMS_RELAY_URL;
-  const relaySecret = process.env.SMS_RELAY_SECRET;
+let cachedService: InstanceType<typeof SolapiMessageService> | null = null;
 
-  if (!relayUrl || !relaySecret) {
-    throw new Error("SMS_RELAY_URL yoki SMS_RELAY_SECRET sozlanmagan.");
+function getService() {
+  const apiKey = process.env.SOLAPI_API_KEY;
+  const apiSecret = process.env.SOLAPI_API_SECRET;
+
+  if (!apiKey || !apiSecret) {
+    throw new Error("SOLAPI_API_KEY yoki SOLAPI_API_SECRET sozlanmagan.");
   }
 
-  const res = await fetch(`${relayUrl.replace(/\/$/, "")}/send-sms`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-relay-secret": relaySecret,
-    },
-    body: JSON.stringify({
-      phone: normalizePhone(phone),
-      text,
-    }),
-  });
+  if (!cachedService) {
+    cachedService = new SolapiMessageService(apiKey, apiSecret);
+  }
+  return cachedService;
+}
 
-  if (!res.ok) {
-    let detail = "";
-    try {
-      const data = await res.json();
-      detail = data?.detail || data?.error || "";
-    } catch {
-      // javobni JSON sifatida o'qib bo'lmadi — umumiy xatolik bilan davom etamiz
-    }
-    throw new Error(detail || `SMS relay xatolik qaytardi: ${res.status}`);
+export async function sendSms(phone: string, text: string) {
+  const senderNumber = process.env.SOLAPI_SENDER_NUMBER;
+  if (!senderNumber) {
+    throw new Error("SOLAPI_SENDER_NUMBER sozlanmagan.");
+  }
+
+  const messageService = getService();
+
+  try {
+    await messageService.send({
+      to: normalizePhone(phone),
+      from: normalizePhone(senderNumber),
+      text,
+    });
+  } catch (err: any) {
+    // Solapi SDK xatoliklari odatda "failedMessageList" yoki "errorMessage"
+    // maydonlarida batafsil sabab qaytaradi — shuni API route'larga
+    // uzatamiz, aks holda faqat umumiy "xatolik" matni ko'rinadi.
+    const detail =
+      err?.response?.data?.errorMessage ||
+      err?.failedMessageList?.[0]?.statusMessage ||
+      err?.errorMessage ||
+      err?.message ||
+      (typeof err === "string" ? err : "");
+    throw new Error(detail || "Solapi SMS yuborishda xatolik.");
   }
 }
