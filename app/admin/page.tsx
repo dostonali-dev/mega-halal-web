@@ -66,6 +66,7 @@ export default function AdminPage() {
   }
 
   const menuItems = [
+    { href: "/admin/pos", icon: "🧾", label: "Kassa (POS)", desc: "Do'kondagi kassa: skaner, to'lov, qarz, bonus" },
     { href: "/admin/products", icon: "🔍", label: "Mahsulotlar", desc: "Qidirish, tahrirlash, o'chirish" },
     { href: "/admin/products/new", icon: "➕", label: "Mahsulot qo'shish", desc: "Yangi mahsulot qo'shish" },
     { href: "/admin/products/import", icon: "📥", label: "Excel import", desc: "Excel fayldan ommaviy mahsulot qo'shish" },

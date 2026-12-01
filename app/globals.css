@@ -179,3 +179,29 @@ nav {
 .auth-glass-panel .bg-red-50 {
   background-color: rgba(239, 68, 68, 0.2) !important;
 }
+/* ===== Kassa (POS) — yorug' mavzu =====
+   Yuqoridagi qora mavzu qoidalari butun sayt uchun. Kassa ekrani do'konda
+   yorug' joyda ishlatiladi, shuning uchun /admin/pos ichida (.pos-shell)
+   ularni bekor qilib, oq/yorug' ranglarni qaytaramiz. */
+.pos-shell :is(h1, h2, h3, p, span, label, li, a, td, th) {
+  color: revert-layer;
+}
+.pos-shell .bg-white { background-color: #ffffff !important; border-color: #e5e7eb !important; }
+.pos-shell .bg-gray-50 { background-color: #f9fafb !important; }
+.pos-shell .bg-gray-100 { background-color: #f3f4f6 !important; }
+.pos-shell .bg-green-50 { background-color: #f0fdf4 !important; }
+.pos-shell .bg-green-100 { background-color: #dcfce7 !important; }
+.pos-shell .border, .pos-shell .border-gray-200 { border-color: #e5e7eb !important; }
+.pos-shell .text-gray-400 { color: #9ca3af !important; }
+.pos-shell .text-gray-500 { color: #6b7280 !important; }
+.pos-shell .text-gray-600 { color: #4b5563 !important; }
+.pos-shell .text-gray-700 { color: #374151 !important; }
+.pos-shell input, .pos-shell textarea {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+  border-color: #e5e7eb !important;
+}
+.pos-shell input::placeholder { color: #9ca3af !important; }
+.pos-shell input:focus { border-color: #16a34a !important; }
+.pos-shell input.pos-scan { border-color: #60a5fa !important; }
+.pos-shell input.pos-scan:focus { border-color: #2563eb !important; }
