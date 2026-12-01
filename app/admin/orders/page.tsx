@@ -1,5 +1,6 @@
 "use client";
 
+import { staffFetch } from "@/lib/supabaseStaff";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -176,7 +177,7 @@ export default function OrdersPage() {
     setDetailReview((prev) => (prev ? { ...prev, reply: replyText.trim() } : prev));
 
     try {
-      await fetch("/api/order/reply-review", {
+      await staffFetch("/api/order/reply-review", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ orderId, userId, reply: replyText.trim() }),
@@ -526,7 +527,7 @@ export default function OrdersPage() {
                           if (!confirm("Rostdan ham to'lov tasdiqlandimi?")) return;
                           const ok = await updateOrderStatus(detailOrder.id, "✅ To'lov tasdiqlandi");
                           if (!ok) return;
-                          await fetch("/api/order/paid", {
+                          await staffFetch("/api/order/paid", {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },
                             body: JSON.stringify({ orderNumber: detailOrder.id, status: "paid", userId: detailOrder.user_id }),
@@ -545,7 +546,7 @@ export default function OrdersPage() {
                         const ok = await updateOrderStatus(detailOrder.id, "📦 Jo'natildi");
                         if (!ok) return;
                         await grantShipBonus(detailOrder.user_id);
-                        await fetch("/api/order/paid", {
+                        await staffFetch("/api/order/paid", {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({ orderNumber: detailOrder.id, status: "shipped", userId: detailOrder.user_id }),
@@ -563,7 +564,7 @@ export default function OrdersPage() {
                         if (!confirm("Rostdan ham bu buyurtma bekor qilinsinmi?")) return;
                         const ok = await updateOrderStatus(detailOrder.id, "❌ Bekor qilindi");
                         if (!ok) return;
-                        await fetch("/api/order/paid", {
+                        await staffFetch("/api/order/paid", {
                           method: "POST",
                           headers: { "Content-Type": "application/json" },
                           body: JSON.stringify({ orderNumber: detailOrder.id, status: "cancelled", userId: detailOrder.user_id }),

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendCustomerPush } from "@/lib/onesignal";
+import { requireStaff } from "@/lib/staffAuth";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 
 // Admin panelda buyurtma holati o'zgartirilganda (✅ To'landi / 📦 Jo'natildi /
@@ -25,6 +26,8 @@ const STATUS_TG_TITLE: Record<string, string> = {
 };
 
 export async function POST(req: NextRequest) {
+  const auth = await requireStaff(req, "orders");
+  if (auth.error) return auth.error;
   try {
     const body = await req.json();
     const { orderNumber, status, userId } = body as {

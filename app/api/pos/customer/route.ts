@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { requireStaff } from "@/lib/staffAuth";
 import { normalizePhone, phoneToEmail } from "@/lib/phone";
 
 // Kassada (POS) yangi mijoz qo'shish. Mijoz Mega ilovasi bilan UMUMIY
@@ -8,17 +9,14 @@ import { normalizePhone, phoneToEmail } from "@/lib/phone";
 // Keyinchalik mijoz ilovada "Parolni tiklash" (SMS kod) orqali shu raqam
 // bilan kirib, kassada yig'ilgan bonuslari va qarzini ko'ra oladi.
 export async function POST(req: NextRequest) {
+  const auth = await requireStaff(req, ["pos", "customers"]);
+  if (auth.error) return auth.error;
   try {
-    const { name, phone, discountPercent, adminSecret } = (await req.json()) as {
+    const { name, phone, discountPercent } = (await req.json()) as {
       name?: string;
       phone?: string;
       discountPercent?: number;
-      adminSecret?: string;
     };
-
-    if (!process.env.ADMIN_API_SECRET || adminSecret !== process.env.ADMIN_API_SECRET) {
-      return NextResponse.json({ error: "Ruxsat yo'q." }, { status: 401 });
-    }
 
     const digits = normalizePhone(phone || "");
     if (!name?.trim() || digits.length < 10) {

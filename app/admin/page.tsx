@@ -1,69 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import AdminNotificationBell from "@/components/AdminNotificationBell";
+import { useStaff } from "@/components/StaffGate";
+import { pathPermission } from "@/lib/staff";
 
 export default function AdminPage() {
-  const [loggedIn, setLoggedIn] = useState(false);
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-
-  useEffect(() => {
-    const isLoggedIn = localStorage.getItem("adminLoggedIn");
-    if (isLoggedIn === "true") setLoggedIn(true);
-  }, []);
-
-  const handleLogin = () => {
-    if (username === "admin" && password === "123456") {
-      setLoggedIn(true);
-      localStorage.setItem("adminLoggedIn", "true");
-    } else {
-      alert("Login yoki parol noto'g'ri");
-    }
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem("adminLoggedIn");
-    setLoggedIn(false);
-  };
-
-  if (!loggedIn) {
-    return (
-      <main className="min-h-screen flex items-center justify-center bg-green-50 p-4">
-        <div className="bg-white p-8 rounded-3xl shadow-xl w-full max-w-md">
-          <div className="flex justify-center mb-4">
-            <div className="w-24 h-24 rounded-3xl bg-gradient-to-br from-green-600 to-green-700 shadow-lg flex items-center justify-center overflow-hidden p-2">
-              <img src="/icons/icon-512.png" alt="Mega Halal Admin" className="w-full h-full object-cover rounded-2xl" />
-            </div>
-          </div>
-          <h1 className="text-3xl font-bold text-green-700 mb-6 text-center">
-            Mega Halal Admin
-          </h1>
-
-          <input
-            type="text"
-            placeholder="Login"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            className="w-full border border-gray-300 bg-gray-50 text-black p-3 rounded-xl mb-4"
-          />
-
-          <input
-            type="password"
-            placeholder="Parol"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="w-full border border-gray-300 bg-gray-50 text-black p-3 rounded-xl mb-4"
-          />
-
-          <button onClick={handleLogin} className="w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl">
-            Kirish
-          </button>
-        </div>
-      </main>
-    );
-  }
+  const { staff, can, logout } = useStaff();
+  const handleLogout = () => logout();
 
   const menuItems = [
     { href: "/admin/pos", icon: "🧾", label: "Kassa (POS)", desc: "Do'kondagi kassa: skaner, to'lov, qarz, bonus" },
@@ -78,7 +22,8 @@ export default function AdminPage() {
     { href: "/admin/banners", icon: "🖼️", label: "Bannerlar", desc: "Bosh sahifa bannerlari" },
     { href: "/admin/announcement", icon: "📢", label: "E'lon oynasi", desc: "Mijozlarga ko'rsatiladigan e'lon" },
     { href: "/admin/push", icon: "📣", label: "Push xabar", desc: "Mijozlar ilovasiga push bildirishnoma yuborish" },
-  ];
+    { href: "/admin/staff", icon: "🔐", label: "Xodimlar", desc: "Login, parol va huquqlarni boshqarish" },
+  ].filter((item) => can(pathPermission(item.href)));
 
   return (
     <main className="min-h-screen bg-green-50 p-6 md:p-10">
@@ -90,7 +35,9 @@ export default function AdminPage() {
             </div>
             <div className="min-w-0">
               <h1 className="text-3xl font-bold text-black mb-1 truncate">Mega Halal Admin</h1>
-              <p className="text-gray-500">Boshqarish paneli</p>
+              <p className="text-gray-500">
+                {staff?.name} · {staff?.is_owner ? "ega" : "xodim"}
+              </p>
             </div>
           </div>
           <AdminNotificationBell />

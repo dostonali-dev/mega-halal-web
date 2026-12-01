@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendCustomerPush } from "@/lib/onesignal";
+import { requireStaff } from "@/lib/staffAuth";
 
 // Admin mijozning buyurtmaga yozgan baho-izohiga javob yozganda, mijozning
 // o'ziga (agar ro'yxatdan o'tgan bo'lsa) push bildirishnoma yuboriladi.
 export async function POST(req: NextRequest) {
+  const auth = await requireStaff(req, "orders");
+  if (auth.error) return auth.error;
   try {
     const body = await req.json();
     const { orderId, userId, reply } = body as {

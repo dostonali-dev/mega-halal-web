@@ -24,6 +24,7 @@ import {
 import { DISPLAY_CHANNEL, DisplayMessage } from "@/lib/posDisplay";
 import { ReceiptData, printReceipt } from "@/lib/posReceipt";
 import PosCameraScanner from "@/components/PosCameraScanner";
+import { useStaff } from "@/components/StaffGate";
 import PaymentModal, { PaymentResult } from "./PaymentModal";
 import HistoryModal from "./HistoryModal";
 import { DebtModal, EditDiscountModal, NewCustomerModal } from "./CustomerModals";
@@ -67,6 +68,7 @@ function isTypingTarget(el: EventTarget | null) {
 
 export default function PosPage() {
   const router = useRouter();
+  const { staff, can } = useStaff();
   const [checkedLogin, setCheckedLogin] = useState(false);
 
   const [products, setProducts] = useState<PosProduct[]>([]);
@@ -546,7 +548,7 @@ export default function PosPage() {
       payment_method: r.method,
       cash_received: r.cashReceived,
       change_amount: r.change,
-      cashier: "kassa",
+      cashier: staff?.name ?? null,
     };
     const p_items = active.lines.map((l) => ({
       product_id: l.productId,
@@ -717,6 +719,8 @@ export default function PosPage() {
       {showHistory && (
         <HistoryModal
           storeName={storeName}
+          canCancel={can("pos_cancel")}
+          staffName={staff?.name ?? null}
           onClose={() => {
             setShowHistory(false);
             focusScan();

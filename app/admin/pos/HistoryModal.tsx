@@ -24,6 +24,8 @@ type Sale = {
   created_at: string;
   cancelled_at?: string | null;
   cancel_reason?: string | null;
+  cancelled_by?: string | null;
+  cashier?: string | null;
 };
 type Item = { sale_id: number; product_name: string; quantity: number; unit_price: number; line_total: number };
 
@@ -33,7 +35,19 @@ function formatPhone(p: string | null) {
   return d;
 }
 
-export default function HistoryModal({ storeName, onClose, onChanged }: { storeName: string; onClose: () => void; onChanged: () => void }) {
+export default function HistoryModal({
+  storeName,
+  canCancel,
+  staffName,
+  onClose,
+  onChanged,
+}: {
+  storeName: string;
+  canCancel: boolean;
+  staffName: string | null;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
   const today = todaySeoulDateKey();
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
@@ -128,11 +142,15 @@ export default function HistoryModal({ storeName, onClose, onChanged }: { storeN
   const doCancel = async () => {
     if (!cancelSale) return;
     setBusy(true);
-    const { error } = await supabase.rpc("pos_cancel_sale", { p_sale_id: cancelSale.id, p_reason: reason.trim() || null });
+    const { error } = await supabase.rpc("pos_cancel_sale", {
+      p_sale_id: cancelSale.id,
+      p_reason: reason.trim() || null,
+      p_cancelled_by: staffName,
+    });
     setBusy(false);
     if (error) return alert("Bekor qilinmadi: " + error.message);
     setSales((prev) =>
-      prev.map((s) => (s.id === cancelSale.id ? { ...s, status: "cancelled", cancelled_at: new Date().toISOString(), cancel_reason: reason.trim() || null } : s))
+      prev.map((s) => (s.id === cancelSale.id ? { ...s, status: "cancelled", cancelled_at: new Date().toISOString(), cancel_reason: reason.trim() || null, cancelled_by: staffName } : s))
     );
     setCancelSale(null);
     setReason("");
@@ -255,9 +273,11 @@ export default function HistoryModal({ storeName, onClose, onChanged }: { storeN
                           </li>
                         )}
                         {s.bonus_earned > 0 && <li className="text-green-700">Bonus yozilgan: {won(s.bonus_earned)}</li>}
+                        {s.cashier && <li className="text-gray-500">Kassir: {s.cashier}</li>}
                         {cancelled && (
                           <li className="text-red-600">
                             Bekor qilingan: {formatSeoulDateTime(s.cancelled_at)}
+                            {s.cancelled_by ? ` · ${s.cancelled_by}` : ""}
                             {s.cancel_reason ? ` · ${s.cancel_reason}` : ""}
                           </li>
                         )}
@@ -266,7 +286,7 @@ export default function HistoryModal({ storeName, onClose, onChanged }: { storeN
                         <button onClick={() => reprint(s)} className="h-11 px-4 rounded-xl bg-gray-900 text-white font-semibold">
                           🧾 Chek chiqarish
                         </button>
-                        {!cancelled && (
+                        {!cancelled && canCancel && (
                           <button onClick={() => setCancelSale(s)} className="h-11 px-4 rounded-xl bg-red-600 text-white font-semibold">
                             ↩ Bekor qilish (qaytarish)
                           </button>

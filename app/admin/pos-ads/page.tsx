@@ -166,7 +166,35 @@ export default function PosAdsAdminPage() {
             )}
             <div className="flex-1 min-w-0 text-sm">
               <p className="font-semibold truncate">{a.title || (a.media_type === "video" ? "Video" : "Rasm")}</p>
-              <p className="text-gray-500">{a.media_type === "video" ? "video oxirigacha" : `${a.duration_sec} soniya`}</p>
+              {a.media_type === "video" ? (
+                <p className="text-gray-500">video oxirigacha</p>
+              ) : (
+                <div className="flex items-center gap-1 mt-1">
+                  <button
+                    onClick={() => update(a.id, { duration_sec: Math.max(2, a.duration_sec - 1) })}
+                    className="w-9 h-9 rounded-lg bg-gray-100 text-white text-lg"
+                  >
+                    −
+                  </button>
+                  <input
+                    key={a.duration_sec}
+                    type="number"
+                    min={2}
+                    defaultValue={a.duration_sec}
+                    onBlur={(e) => {
+                      const v = Math.max(2, Number(e.target.value) || 5);
+                      if (v !== a.duration_sec) update(a.id, { duration_sec: v });
+                      else e.target.value = String(v);
+                    }}
+                    onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                    className="w-14 h-9 border rounded-lg text-center"
+                  />
+                  <button onClick={() => update(a.id, { duration_sec: a.duration_sec + 1 })} className="w-9 h-9 rounded-lg bg-gray-100 text-white text-lg">
+                    +
+                  </button>
+                  <span className="text-gray-500 ml-1">soniya</span>
+                </div>
+              )}
             </div>
             <div className="flex flex-col gap-1">
               <button onClick={() => move(i, -1)} disabled={i === 0} className="w-9 h-8 rounded-lg bg-gray-100 text-white disabled:opacity-30">▲</button>

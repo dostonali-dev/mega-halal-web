@@ -1,5 +1,6 @@
 "use client";
 
+import { staffFetch } from "@/lib/supabaseStaff";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -34,7 +35,7 @@ export default function AdminPushPage() {
 
     setSending(true);
     try {
-      const res = await fetch("/api/admin/broadcast-push", {
+      const res = await staffFetch("/api/admin/broadcast-push", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, message, url: url.trim() || undefined }),

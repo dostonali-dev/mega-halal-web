@@ -1,5 +1,6 @@
 "use client";
 
+import { staffFetch } from "@/lib/supabaseStaff";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -118,13 +119,12 @@ export default function CustomersPage() {
     setResettingId(c.id);
     try {
       const newPassword = generatePassword();
-      const res = await fetch("/api/admin/reset-password", {
+      const res = await staffFetch("/api/admin/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           userId: c.id,
           newPassword,
-          adminSecret: process.env.NEXT_PUBLIC_ADMIN_API_SECRET,
         }),
       });
       const data = await res.json();

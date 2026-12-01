@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import EdgeSwipeBack from "@/components/EdgeSwipeBack";
 import AdminPushInit from "@/components/AdminPushInit";
+import StaffGate from "@/components/StaffGate";
 
 export const metadata: Metadata = {
   title: "Mega Halal Admin",
@@ -47,7 +48,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           backgroundColor: "#0a0a0a",
         }}
       />
-      {children}
+      <StaffGate>{children}</StaffGate>
     </div>
   );
 }

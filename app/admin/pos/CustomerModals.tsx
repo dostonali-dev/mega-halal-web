@@ -1,5 +1,6 @@
 "use client";
 
+import { staffFetch } from "@/lib/supabaseStaff";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { formatSeoulDateTime } from "@/lib/dateUtils";
@@ -35,14 +36,13 @@ export function NewCustomerModal({ onClose, onCreated }: { onClose: () => void; 
     setBusy(true);
     setError("");
     try {
-      const res = await fetch("/api/pos/customer", {
+      const res = await staffFetch("/api/pos/customer", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
           phone,
           discountPercent: Number(discount) || 0,
-          adminSecret: process.env.NEXT_PUBLIC_ADMIN_API_SECRET,
         }),
       });
       const json = await res.json();
