@@ -107,7 +107,7 @@ export default function PosAdsAdminPage() {
   if (!checkedLogin) return null;
 
   return (
-    <main className="p-6 md:p-10">
+    <main className="p-4 md:p-10">
       <div className="flex items-center gap-3">
         <Link href="/admin" aria-label="Menyu" className="inline-flex items-center justify-center w-11 h-11 rounded-full flex-shrink-0" style={{ backgroundColor: "#dcfce7" }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15803d" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -157,55 +157,68 @@ export default function PosAdsAdminPage() {
         <h2 className="font-bold text-lg">Reklamalar ({ads.length})</h2>
         {ads.length === 0 && <p className="text-gray-500 text-sm">Hali reklama yo&apos;q — mijoz ekranida Mega logotipi ko&apos;rinib turadi.</p>}
         {ads.map((a, i) => (
-          <div key={a.id} className={`bg-white border rounded-xl p-3 flex items-center gap-3 ${a.is_active ? "" : "opacity-50"}`}>
-            {a.media_type === "video" ? (
-              <video src={a.media_url} muted className="w-16 h-20 object-cover rounded-lg border" />
-            ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={a.media_url} alt="" className="w-16 h-20 object-cover rounded-lg border" />
-            )}
-            <div className="flex-1 min-w-0 text-sm">
-              <p className="font-semibold truncate">{a.title || (a.media_type === "video" ? "Video" : "Rasm")}</p>
+          <div key={a.id} className={`bg-white border rounded-xl p-3 ${a.is_active ? "" : "opacity-50"}`}>
+            <div className="flex items-start gap-3">
               {a.media_type === "video" ? (
-                <p className="text-gray-500">video oxirigacha</p>
+                <video src={a.media_url} muted className="w-16 h-20 object-cover rounded-lg border shrink-0" />
               ) : (
-                <div className="flex items-center gap-1 mt-1">
-                  <button
-                    onClick={() => update(a.id, { duration_sec: Math.max(2, a.duration_sec - 1) })}
-                    className="w-9 h-9 rounded-lg bg-gray-100 text-white text-lg"
-                  >
-                    −
-                  </button>
-                  <input
-                    key={a.duration_sec}
-                    type="number"
-                    min={2}
-                    defaultValue={a.duration_sec}
-                    onBlur={(e) => {
-                      const v = Math.max(2, Number(e.target.value) || 5);
-                      if (v !== a.duration_sec) update(a.id, { duration_sec: v });
-                      else e.target.value = String(v);
-                    }}
-                    onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-                    className="w-14 h-9 border rounded-lg text-center"
-                  />
-                  <button onClick={() => update(a.id, { duration_sec: a.duration_sec + 1 })} className="w-9 h-9 rounded-lg bg-gray-100 text-white text-lg">
-                    +
-                  </button>
-                  <span className="text-gray-500 ml-1">soniya</span>
-                </div>
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={a.media_url} alt="" className="w-16 h-20 object-cover rounded-lg border shrink-0" />
               )}
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold truncate">{a.title || (a.media_type === "video" ? "Video" : "Rasm")}</p>
+                <p className="text-sm text-gray-500">
+                  {i + 1}-o&apos;rinda{!a.is_active && " · o'chirilgan"}
+                </p>
+                {a.media_type === "video" ? (
+                  <p className="text-sm text-gray-500 mt-2">Video oxirigacha o&apos;ynaydi</p>
+                ) : (
+                  <div className="flex items-center gap-2 mt-2">
+                    <button
+                      onClick={() => update(a.id, { duration_sec: Math.max(2, a.duration_sec - 1) })}
+                      className="w-10 h-10 rounded-lg bg-gray-100 text-white text-xl shrink-0"
+                    >
+                      −
+                    </button>
+                    <input
+                      key={a.duration_sec}
+                      type="number"
+                      inputMode="numeric"
+                      min={2}
+                      defaultValue={a.duration_sec}
+                      onBlur={(e) => {
+                        const v = Math.max(2, Number(e.target.value) || 5);
+                        if (v !== a.duration_sec) update(a.id, { duration_sec: v });
+                        else e.target.value = String(v);
+                      }}
+                      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                      className="w-14 h-10 border rounded-lg text-center shrink-0"
+                    />
+                    <button
+                      onClick={() => update(a.id, { duration_sec: a.duration_sec + 1 })}
+                      className="w-10 h-10 rounded-lg bg-gray-100 text-white text-xl shrink-0"
+                    >
+                      +
+                    </button>
+                    <span className="text-sm text-gray-500">soniya</span>
+                  </div>
+                )}
+              </div>
             </div>
-            <div className="flex flex-col gap-1">
-              <button onClick={() => move(i, -1)} disabled={i === 0} className="w-9 h-8 rounded-lg bg-gray-100 text-white disabled:opacity-30">▲</button>
-              <button onClick={() => move(i, 1)} disabled={i === ads.length - 1} className="w-9 h-8 rounded-lg bg-gray-100 text-white disabled:opacity-30">▼</button>
+            <div className="grid grid-cols-4 gap-2 mt-3 pt-3 border-t border-gray-200 text-sm">
+              <button onClick={() => move(i, -1)} disabled={i === 0} className="h-10 rounded-lg bg-gray-100 text-white disabled:opacity-30">
+                ▲ Oldin
+              </button>
+              <button onClick={() => move(i, 1)} disabled={i === ads.length - 1} className="h-10 rounded-lg bg-gray-100 text-white disabled:opacity-30">
+                ▼ Keyin
+              </button>
+              <button onClick={() => update(a.id, { is_active: !a.is_active })} className="h-10 rounded-lg bg-gray-100 font-bold text-amber-400">
+                {a.is_active ? "To'xtatish" : "Yoqish"}
+              </button>
+              <button onClick={() => remove(a)} className="h-10 rounded-lg bg-gray-100 font-bold text-red-500">
+                O&apos;chirish
+              </button>
             </div>
-            <button onClick={() => update(a.id, { is_active: !a.is_active })} className="text-sm font-bold underline whitespace-nowrap text-amber-400">
-              {a.is_active ? "O'chirib qo'yish" : "Yoqish"}
-            </button>
-            <button onClick={() => remove(a)} className="text-red-500 text-sm font-bold underline">
-              O&apos;chirish
-            </button>
           </div>
         ))}
       </div>
