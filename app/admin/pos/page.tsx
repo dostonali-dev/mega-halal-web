@@ -314,6 +314,82 @@ export default function PosPage() {
     focusScan();
   };
 
+  // --- Klaviatura bilan boshqarish ---
+  // ↑/↓ — qator tanlash, son + Enter — tanlangan qator miqdori,
+  // Delete — qatorni o'chirish, +/− — miqdorni 1 taga o'zgartirish, Esc — bekor.
+  // Skaner juda tez "yozadi" (belgilar orasi ~5–30 ms), odam esa sekin —
+  // shu farq bo'yicha shtrix-kod va qo'lda terilgan miqdor ajratiladi.
+  const navKeyRef = useRef<(e: KeyboardEvent) => boolean>(() => false);
+  const typingStats = useRef<{ first: number; last: number; count: number }>({ first: 0, last: 0, count: 0 });
+
+  const moveSelection = (dir: -1 | 1) => {
+    const lines = active?.lines || [];
+    if (!lines.length) return;
+    const idx = lines.findIndex((l) => l.key === selectedKey);
+    const next = idx < 0 ? (dir === 1 ? 0 : lines.length - 1) : Math.min(Math.max(idx + dir, 0), lines.length - 1);
+    setSelectedKey(lines[next].key);
+    setPadTarget("qty");
+    setPadBuffer("");
+  };
+
+  const changeSelectedQty = (delta: number) => {
+    const line = active?.lines.find((l) => l.key === selectedKey);
+    if (!line) return;
+    const q = Math.round((line.qty + delta) * 1000) / 1000;
+    if (q <= 0) removeSelected();
+    else updateLine(line.key, { qty: q });
+  };
+
+  const removeSelected = () => {
+    const lines = active?.lines || [];
+    const idx = lines.findIndex((l) => l.key === selectedKey);
+    if (idx < 0) return;
+    const next = lines[idx + 1] || lines[idx - 1] || null;
+    updateActive((t) => ({ ...t, lines: t.lines.filter((l) => l.key !== lines[idx].key) }));
+    setSelectedKey(next ? next.key : null);
+  };
+
+  // Shtrix maydonida Enter bosilganda: tez terilgan bo'lsa — shtrix-kod;
+  // sekin terilgan kichik son bo'lsa va qator tanlangan bo'lsa — miqdor.
+  const submitScanField = () => {
+    const raw = scanValue.trim();
+    const st = typingStats.current;
+    const avg = st.count > 1 ? (st.last - st.first) / (st.count - 1) : 999;
+    const fromScanner = st.count >= 4 && avg < 40;
+    typingStats.current = { first: 0, last: 0, count: 0 };
+    const qtyLike = /^\d{1,3}([.,]\d{1,3})?$/.test(raw);
+    if (!fromScanner && qtyLike && selectedKey && active?.lines.some((l) => l.key === selectedKey)) {
+      const v = parseFloat(raw.replace(",", "."));
+      setScanValue("");
+      if (v > 0) updateLine(selectedKey, { qty: v });
+      else removeSelected();
+      return;
+    }
+    handleScan(raw);
+  };
+
+  // true qaytarsa — tugma ishlatildi
+  const handleNavKey = (e: React.KeyboardEvent | KeyboardEvent, fieldEmpty: boolean) => {
+    if (e.key === "ArrowDown") moveSelection(1);
+    else if (e.key === "ArrowUp") moveSelection(-1);
+    else if (e.key === "Delete" && fieldEmpty) removeSelected();
+    else if ((e.key === "+" || e.key === "Add") && fieldEmpty && selectedKey) changeSelectedQty(1);
+    else if ((e.key === "-" || e.key === "Subtract") && fieldEmpty && selectedKey) changeSelectedQty(-1);
+    else if (e.key === "Escape" && fieldEmpty) setSelectedKey(null);
+    else return false;
+    e.preventDefault();
+    return true;
+  };
+
+  useEffect(() => {
+    navKeyRef.current = (e: KeyboardEvent) => ["ArrowUp", "ArrowDown", "Delete"].includes(e.key) && handleNavKey(e, true);
+  });
+
+  // Tanlangan qator ko'rinib tursin (ro'yxat uzun bo'lsa)
+  useEffect(() => {
+    if (selectedKey) document.getElementById("line-" + selectedKey)?.scrollIntoView({ block: "nearest" });
+  }, [selectedKey]);
+
   // --- Tablar ---
   const addTab = () => {
     const n = Math.max(0, ...tabs.map((t) => t.number)) + 1;
@@ -503,6 +579,7 @@ export default function PosPage() {
         return;
       }
       if (lastSaleRef.current) setLastSale(null);
+      if (!isTypingTarget(document.activeElement) && navKeyRef.current(e)) return;
       if (!isTypingTarget(document.activeElement) && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         scanRef.current?.focus();
       }
@@ -643,7 +720,19 @@ export default function PosPage() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  handleScan(scanValue);
+                  submitScanField();
+                  return;
+                }
+                if (handleNavKey(e, scanValue === "")) return;
+                if (e.key === "Escape") {
+                  setScanValue("");
+                  return;
+                }
+                if (e.key.length === 1) {
+                  const now = performance.now();
+                  const st = typingStats.current;
+                  if (scanValue === "" || now - st.last > 300) typingStats.current = { first: now, last: now, count: 1 };
+                  else typingStats.current = { first: st.first, last: now, count: st.count + 1 };
                 }
               }}
               placeholder="▥ Shtrix-kodni skanerlang..."
@@ -674,13 +763,14 @@ export default function PosPage() {
                 return (
                   <div
                     key={l.key}
+                    id={"line-" + l.key}
                     onClick={() => {
                       setSelectedKey(l.key);
                       setPadTarget("qty");
                       setPadBuffer("");
                     }}
                     className={`grid grid-cols-[40px_1fr_150px_110px_190px_120px_44px] gap-2 items-center px-4 py-2 border-b border-gray-200 cursor-pointer ${
-                      sel ? "bg-blue-50" : "hover:bg-gray-50"
+                      sel ? "bg-blue-50 ring-2 ring-inset ring-blue-500" : "hover:bg-gray-50"
                     }`}
                   >
                     <span className="text-gray-400">{i + 1}</span>
@@ -870,7 +960,7 @@ export default function PosPage() {
                 ? "Mijoz qidiruvi"
                 : selectedLine
                 ? `Miqdor: ${selectedLine.name} → ${padBuffer || formatQty(selectedLine.qty)}`
-                : "Qatorni tanlang, keyin miqdorni tering"}
+                : "↑↓ qator · son+Enter miqdor · Delete o'chirish"}
             </div>
             <div className="grid grid-cols-4 gap-2">
               {padKeys.map((k) => (
