@@ -23,6 +23,7 @@ import {
 } from "@/lib/pos";
 import { DISPLAY_CHANNEL, DisplayMessage } from "@/lib/posDisplay";
 import { ReceiptData, printReceipt } from "@/lib/posReceipt";
+import PosCameraScanner from "@/components/PosCameraScanner";
 import PaymentModal, { PaymentResult } from "./PaymentModal";
 import HistoryModal from "./HistoryModal";
 import { DebtModal, EditDiscountModal, NewCustomerModal } from "./CustomerModals";
@@ -108,6 +109,16 @@ export default function PosPage() {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<Toast | null>(null);
   const [lastSale, setLastSale] = useState<LastSale | null>(null);
+  const [showCamera, setShowCamera] = useState(false);
+  const [showCustomerSheet, setShowCustomerSheet] = useState(false);
+  const [editQtyKey, setEditQtyKey] = useState<string | null>(null);
+  // Telefon / kichik ekran — alohida, qulay ko'rinish
+  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth < 820);
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 820);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   const scanRef = useRef<HTMLInputElement>(null);
   const lastSaleRef = useRef<LastSale | null>(null);
@@ -304,19 +315,31 @@ export default function PosPage() {
     [updateActive]
   );
 
-  const handleScan = (raw: string) => {
+  // Shtrix-kod bo'yicha mahsulotni topib savatga qo'shadi (skaner va kamera uchun umumiy)
+  const scanCode = (raw: string): { ok: boolean; label: string } => {
     const code = raw.trim();
-    setScanValue("");
-    if (!code) return;
+    if (!code) return { ok: false, label: "" };
     const p = barcodeMap.get(code);
-    if (p) return addProduct(p);
+    if (p) {
+      addProduct(p);
+      return { ok: true, label: `${p.name} — ${won(productPrice(p))}` };
+    }
     const scale = parseScaleBarcode(code);
     if (scale) {
       const sp = barcodeMap.get(scale.plu);
-      if (sp) return addProduct(sp, 1, scale.price);
+      if (sp) {
+        addProduct(sp, 1, scale.price);
+        return { ok: true, label: `${sp.name} — ${won(scale.price)}` };
+      }
     }
     beep(false);
-    showToast(`Shtrix-kod topilmadi: ${code}`, "error");
+    return { ok: false, label: `Shtrix-kod topilmadi: ${code}` };
+  };
+
+  const handleScan = (raw: string) => {
+    setScanValue("");
+    const r = scanCode(raw);
+    if (!r.ok && r.label) showToast(r.label, "error");
   };
 
   const updateLine = (key: string, patch: Partial<CartLine>) =>
@@ -630,6 +653,393 @@ export default function PosPage() {
 
   const customer = active.customer;
   const padKeys = ["1", "2", "3", "⌫", "4", "5", "6", "C", "7", "8", "9", ".", "0", "00", "010", "✓"];
+
+  const overlays = (
+    <>
+      {lastSale && !showPayment && (
+        <div className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center" onClick={() => { setLastSale(null); focusScan(); }}>
+          <div className="bg-white rounded-3xl shadow-2xl px-12 py-8 text-center min-w-[460px]">
+            <div className="text-5xl mb-2">✅</div>
+            <div className="text-lg text-gray-500">
+              Chek #{lastSale.id} · {lastSale.method}
+              {lastSale.customer ? ` · ${lastSale.customer}` : ""}
+            </div>
+            <div className="text-3xl font-bold mt-1">{won(lastSale.total)}</div>
+            {lastSale.change != null && lastSale.change > 0 && (
+              <div className="mt-4 rounded-3xl bg-green-50 px-10 py-4">
+                <div className="text-gray-500">Qaytim</div>
+                <div className="text-7xl font-black text-green-700">{won(lastSale.change)}</div>
+              </div>
+            )}
+            {lastSale.bonusEarned > 0 && <div className="mt-3 text-green-700 text-lg">🎁 Bonus yozildi: {won(lastSale.bonusEarned)}</div>}
+            <div className="mt-6 flex gap-3 justify-center">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  printReceipt(lastSale.receipt);
+                  setLastSale({ ...lastSale, printed: true });
+                }}
+                className="h-16 px-8 rounded-2xl bg-gray-900 text-white text-xl font-bold shadow active:scale-95"
+              >
+                🧾 {lastSale.printed ? "Yana chek chiqarish" : "Chek chiqarish"}
+              </button>
+              <button className="h-16 px-8 rounded-2xl bg-gray-100 text-xl font-semibold">Yopish</button>
+            </div>
+            <div className="mt-4 text-sm text-gray-400">Chek kerak bo&apos;lmasa — keyingi mahsulotni skanerlayvering. Chekni keyin &quot;Tarix&quot;dan ham chiqarish mumkin.</div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div
+          className={`fixed top-20 left-1/2 -translate-x-1/2 z-[60] px-6 py-3 rounded-2xl shadow-xl text-lg font-semibold ${
+            toast.kind === "error" ? "bg-red-600 text-white" : "bg-gray-900 text-white"
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {loading && <div className="fixed bottom-4 left-4 bg-white rounded-xl shadow px-4 py-2 text-sm text-gray-500">Mahsulotlar yuklanmoqda...</div>}
+
+      {showPayment && (
+        <PaymentModal
+          total={totals.total}
+          customer={customer}
+          busy={busy}
+          onClose={() => {
+            setShowPayment(false);
+            focusScan();
+          }}
+          onConfirm={handlePaid}
+        />
+      )}
+      {showHistory && (
+        <HistoryModal
+          storeName={storeName}
+          onClose={() => {
+            setShowHistory(false);
+            focusScan();
+          }}
+          onChanged={loadData}
+        />
+      )}
+      {showNewCustomer && (
+        <NewCustomerModal
+          onClose={() => setShowNewCustomer(false)}
+          onCreated={(c) => {
+            upsertCustomer(c);
+            setCustomer(c);
+            setShowNewCustomer(false);
+            setShowCustomerSheet(false);
+            showToast(`${c.name} tanlandi`);
+          }}
+        />
+      )}
+      {editCustomer && (
+        <EditDiscountModal
+          customer={editCustomer}
+          onClose={() => setEditCustomer(null)}
+          onSaved={(c) => {
+            upsertCustomer(c);
+            setEditCustomer(null);
+          }}
+        />
+      )}
+      {debtCustomer && (
+        <DebtModal
+          customer={debtCustomer}
+          onClose={() => {
+            setDebtCustomer(null);
+            focusScan();
+          }}
+          onChanged={(d) => upsertCustomer({ ...debtCustomer, debt_balance: d })}
+        />
+      )}
+      {showCamera && <PosCameraScanner onScan={scanCode} onClose={() => setShowCamera(false)} />}
+    </>
+  );
+
+  // ===================== TELEFON KO'RINISHI =====================
+  if (isMobile) {
+    return (
+      <div className="pos-shell min-h-screen bg-slate-100 text-gray-900 flex flex-col select-none">
+        {/* Yuqori panel */}
+        <header className="sticky top-0 z-30 bg-white border-b border-gray-200 px-3 pt-2 pb-2 space-y-2">
+          <div className="flex items-center gap-2">
+            <button onClick={() => router.push("/admin")} className="w-10 h-10 rounded-xl bg-gray-100 text-lg">‹</button>
+            <div className="flex items-baseline gap-1">
+              <span className="text-xl font-black text-green-700">MEGA</span>
+              <span className="text-xs font-bold text-gray-400">POS</span>
+            </div>
+            <div className="flex-1" />
+            <button onClick={() => setShowHistory(true)} className="h-10 px-3 rounded-xl bg-gray-100 font-semibold text-sm">
+              🕘 {todayCount}
+            </button>
+            <button onClick={() => setShowNewCustomer(true)} className="h-10 px-3 rounded-xl bg-gray-100 font-semibold text-sm">
+              👤+
+            </button>
+          </div>
+          <div className="flex gap-2 overflow-x-auto -mx-1 px-1">
+            {tabs.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => {
+                  setActiveId(t.id);
+                  setSelectedKey(null);
+                }}
+                onDoubleClick={() => closeTab(t.id)}
+                className={`h-9 px-3 rounded-xl whitespace-nowrap text-sm font-semibold border-2 ${
+                  t.id === active.id ? "border-blue-500 bg-blue-50 text-blue-800" : "border-transparent bg-gray-100 text-gray-600"
+                }`}
+              >
+                Savdo {t.number}
+                {t.lines.length > 0 && <span className="ml-1 text-xs px-1.5 rounded-full bg-blue-600 text-white">{t.lines.length}</span>}
+              </button>
+            ))}
+            <button onClick={addTab} className="h-9 px-3 rounded-xl whitespace-nowrap text-sm font-semibold border-2 border-dashed border-blue-300 text-blue-700">
+              + Yangi
+            </button>
+            {active.lines.length > 0 && (
+              <button onClick={() => closeTab(active.id)} className="h-9 px-3 rounded-xl whitespace-nowrap text-sm text-red-600 bg-red-50">
+                ✕ Tozalash
+              </button>
+            )}
+          </div>
+        </header>
+
+        <section className="flex-1 p-3 space-y-3 pb-40">
+          {/* Mijoz */}
+          <button
+            onClick={() => setShowCustomerSheet(true)}
+            className={`w-full rounded-2xl p-3 flex items-center gap-3 text-left ${customer ? "bg-green-50 border-2 border-green-500" : "bg-white border"}`}
+          >
+            <div className="w-10 h-10 rounded-full bg-green-100 text-green-700 flex items-center justify-center font-bold">
+              {customer ? customer.name.charAt(0).toUpperCase() : "M"}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="font-bold truncate">{customer ? customer.name : "Mehmon"}</div>
+              <div className="text-xs text-gray-500">
+                {customer
+                  ? `${Number(customer.discount_percent) || 0}% · bonus ${num(customer.bonus_balance)}${Number(customer.debt_balance) > 0 ? ` · qarz ${num(customer.debt_balance)}` : ""}`
+                  : "Mijoz tanlash uchun bosing"}
+              </div>
+            </div>
+            <span className="text-gray-400">›</span>
+          </button>
+
+          {/* Skaner va qidiruv */}
+          <div className="flex gap-2">
+            <button onClick={() => setShowCamera(true)} className="h-14 px-5 rounded-2xl bg-blue-600 text-white text-lg font-bold shadow whitespace-nowrap">
+              📷 Skaner
+            </button>
+            <div className="relative flex-1">
+              <input
+                value={productQuery}
+                onChange={(e) => setProductQuery(e.target.value)}
+                placeholder="🔍 Mahsulot nomi yoki kodi"
+                className="w-full h-14 rounded-2xl border-2 px-3 text-base select-text"
+              />
+            </div>
+          </div>
+          {productResults.length > 0 && (
+            <div className="bg-white rounded-2xl border max-h-[50vh] overflow-auto">
+              {productResults.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => {
+                    addProduct(p);
+                    setProductQuery("");
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-3 border-b border-gray-200 text-left"
+                >
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold truncate">{p.name}</div>
+                    <div className="text-xs text-gray-500">qoldiq: {p.stock ?? "—"}</div>
+                  </div>
+                  <div className="font-bold">{won(productPrice(p))}</div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Tez tugmalar */}
+          {quickProducts.length > 0 && !productQuery && (
+            <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
+              {quickProducts.map((p) => (
+                <button key={p.id} onClick={() => addProduct(p)} className="shrink-0 h-14 px-3 rounded-2xl bg-white border text-sm font-semibold text-left">
+                  {p.name}
+                  <span className="block text-xs font-normal text-gray-500">{won(productPrice(p))}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Savat */}
+          {active.lines.length === 0 ? (
+            <div className="py-16 text-center text-gray-400">
+              <div className="text-5xl mb-2">🛒</div>
+              &quot;📷 Skaner&quot;ni bosib mahsulotlarni skanerlang
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {active.lines.map((l) => (
+                <div key={l.key} className="bg-white rounded-2xl border p-3">
+                  <div className="flex items-start gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold leading-tight">{l.name}</div>
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        {won(l.unitPrice)}
+                        {lineTotal(l) < Math.round(l.unitPrice * l.qty) && (
+                          <span className="text-green-700"> · chegirma −{won(Math.round(l.unitPrice * l.qty) - lineTotal(l))}</span>
+                        )}
+                      </div>
+                    </div>
+                    <button onClick={() => removeLine(l.key)} className="w-9 h-9 rounded-xl text-red-500 bg-red-50">🗑</button>
+                  </div>
+                  <div className="flex items-center justify-between mt-2">
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => (l.qty > 1 ? updateLine(l.key, { qty: Math.round((l.qty - 1) * 1000) / 1000 }) : removeLine(l.key))}
+                        className="w-11 h-11 rounded-xl bg-gray-100 text-xl"
+                      >
+                        −
+                      </button>
+                      {editQtyKey === l.key ? (
+                        <input
+                          autoFocus
+                          inputMode="decimal"
+                          defaultValue={formatQty(l.qty)}
+                          onBlur={(e) => {
+                            const v = parseFloat(e.target.value.replace(",", "."));
+                            if (v > 0) updateLine(l.key, { qty: v });
+                            setEditQtyKey(null);
+                          }}
+                          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                          className="w-16 h-11 text-center rounded-xl border-2 font-bold select-text"
+                        />
+                      ) : (
+                        <button onClick={() => setEditQtyKey(l.key)} className="w-16 h-11 rounded-xl border font-bold">
+                          {formatQty(l.qty)}
+                        </button>
+                      )}
+                      <button onClick={() => updateLine(l.key, { qty: Math.round((l.qty + 1) * 1000) / 1000 })} className="w-11 h-11 rounded-xl bg-gray-100 text-xl">
+                        +
+                      </button>
+                    </div>
+                    <div className="text-lg font-bold">{won(lineTotal(l))}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Pastki panel: jami va to'lov */}
+        <footer
+          className="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-gray-200 px-3 pt-3"
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 12px)" }}
+        >
+          <div className="flex items-center gap-3">
+            <div className="flex-1">
+              <div className="text-xs text-gray-500">
+                {formatQty(totals.count)} dona
+                {totals.itemDiscount + totals.customerDiscount > 0 && <> · chegirma −{won(totals.itemDiscount + totals.customerDiscount)}</>}
+              </div>
+              <div className="text-3xl font-black text-blue-700">{won(totals.total)}</div>
+            </div>
+            <button
+              onClick={openPayment}
+              disabled={!active.lines.length}
+              className="h-14 px-8 rounded-2xl bg-green-600 disabled:bg-gray-300 text-white text-xl font-bold shadow-lg"
+            >
+              To&apos;lov
+            </button>
+          </div>
+        </footer>
+
+        {/* Mijoz tanlash oynasi */}
+        {showCustomerSheet && (
+          <div className="fixed inset-0 z-40 bg-black/40 flex items-end" onClick={() => setShowCustomerSheet(false)}>
+            <div
+              className="bg-white w-full rounded-t-3xl max-h-[85vh] flex flex-col"
+              style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="p-4 space-y-3 border-b border-gray-200">
+                <div className="flex items-center justify-between">
+                  <div className="text-lg font-bold">Mijoz tanlash</div>
+                  <button onClick={() => setShowCustomerSheet(false)} className="w-10 h-10 rounded-xl bg-gray-100">✕</button>
+                </div>
+                <input
+                  autoFocus
+                  inputMode="search"
+                  value={customerQuery}
+                  onChange={(e) => setCustomerQuery(e.target.value)}
+                  placeholder="Telefon raqamining oxiri yoki ism"
+                  className="w-full h-12 rounded-xl border-2 px-3 select-text"
+                />
+                {customer && (
+                  <div className="flex gap-2">
+                    <button onClick={() => setEditCustomer(customer)} className="flex-1 h-11 rounded-xl bg-gray-100 text-sm font-semibold">
+                      Chegirma: {Number(customer.discount_percent) || 0}%
+                    </button>
+                    <button onClick={() => setDebtCustomer(customer)} className="flex-1 h-11 rounded-xl bg-red-50 text-red-700 text-sm font-semibold">
+                      Qarz: {num(customer.debt_balance)}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 overflow-auto p-2">
+                <button
+                  onClick={() => {
+                    setCustomer(null);
+                    setShowCustomerSheet(false);
+                  }}
+                  className="w-full flex items-center gap-3 p-3 rounded-xl text-left"
+                >
+                  <div className="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center font-bold text-gray-500">M</div>
+                  <div className="font-semibold">Mehmon (mijozsiz)</div>
+                </button>
+                {customerResults.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => {
+                      setCustomer(c);
+                      setShowCustomerSheet(false);
+                    }}
+                    className={`w-full flex items-center gap-3 p-3 rounded-xl text-left ${customer?.id === c.id ? "bg-green-50" : ""}`}
+                  >
+                    <div className="w-9 h-9 rounded-full bg-green-100 text-green-700 flex items-center justify-center font-bold">
+                      {(c.name || "?").charAt(0).toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold truncate">{c.name}</div>
+                      <div className="text-xs text-gray-500">{maskPhone(c.phone)}</div>
+                    </div>
+                    <div className="text-right text-xs">
+                      <div className="text-green-700">{Number(c.discount_percent) || 0}%</div>
+                      {Number(c.debt_balance) > 0 && <div className="text-red-600">qarz {num(c.debt_balance)}</div>}
+                    </div>
+                  </button>
+                ))}
+                {customerQuery && customerResults.length === 0 && (
+                  <div className="p-4 text-sm text-gray-500">
+                    Topilmadi.{" "}
+                    <button onClick={() => setShowNewCustomer(true)} className="text-green-700 font-semibold underline">
+                      Yangi mijoz qo&apos;shish
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {overlays}
+      </div>
+    );
+  }
 
   return (
     <div className="pos-shell h-screen flex flex-col bg-slate-100 text-gray-900 select-none overflow-hidden">
@@ -1010,105 +1420,7 @@ export default function PosPage() {
         </aside>
       </div>
 
-      {lastSale && !showPayment && (
-        <div className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center" onClick={() => { setLastSale(null); focusScan(); }}>
-          <div className="bg-white rounded-3xl shadow-2xl px-12 py-8 text-center min-w-[460px]">
-            <div className="text-5xl mb-2">✅</div>
-            <div className="text-lg text-gray-500">
-              Chek #{lastSale.id} · {lastSale.method}
-              {lastSale.customer ? ` · ${lastSale.customer}` : ""}
-            </div>
-            <div className="text-3xl font-bold mt-1">{won(lastSale.total)}</div>
-            {lastSale.change != null && lastSale.change > 0 && (
-              <div className="mt-4 rounded-3xl bg-green-50 px-10 py-4">
-                <div className="text-gray-500">Qaytim</div>
-                <div className="text-7xl font-black text-green-700">{won(lastSale.change)}</div>
-              </div>
-            )}
-            {lastSale.bonusEarned > 0 && <div className="mt-3 text-green-700 text-lg">🎁 Bonus yozildi: {won(lastSale.bonusEarned)}</div>}
-            <div className="mt-6 flex gap-3 justify-center">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  printReceipt(lastSale.receipt);
-                  setLastSale({ ...lastSale, printed: true });
-                }}
-                className="h-16 px-8 rounded-2xl bg-gray-900 text-white text-xl font-bold shadow active:scale-95"
-              >
-                🧾 {lastSale.printed ? "Yana chek chiqarish" : "Chek chiqarish"}
-              </button>
-              <button className="h-16 px-8 rounded-2xl bg-gray-100 text-xl font-semibold">Yopish</button>
-            </div>
-            <div className="mt-4 text-sm text-gray-400">Chek kerak bo&apos;lmasa — keyingi mahsulotni skanerlayvering. Chekni keyin &quot;Tarix&quot;dan ham chiqarish mumkin.</div>
-          </div>
-        </div>
-      )}
-
-      {toast && (
-        <div
-          className={`fixed top-20 left-1/2 -translate-x-1/2 z-[60] px-6 py-3 rounded-2xl shadow-xl text-lg font-semibold ${
-            toast.kind === "error" ? "bg-red-600 text-white" : "bg-gray-900 text-white"
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
-
-      {loading && <div className="fixed bottom-4 left-4 bg-white rounded-xl shadow px-4 py-2 text-sm text-gray-500">Mahsulotlar yuklanmoqda...</div>}
-
-      {showPayment && (
-        <PaymentModal
-          total={totals.total}
-          customer={customer}
-          busy={busy}
-          onClose={() => {
-            setShowPayment(false);
-            focusScan();
-          }}
-          onConfirm={handlePaid}
-        />
-      )}
-      {showHistory && (
-        <HistoryModal
-          storeName={storeName}
-          onClose={() => {
-            setShowHistory(false);
-            focusScan();
-          }}
-          onChanged={loadData}
-        />
-      )}
-      {showNewCustomer && (
-        <NewCustomerModal
-          onClose={() => setShowNewCustomer(false)}
-          onCreated={(c) => {
-            upsertCustomer(c);
-            setCustomer(c);
-            setShowNewCustomer(false);
-            showToast(`${c.name} tanlandi`);
-          }}
-        />
-      )}
-      {editCustomer && (
-        <EditDiscountModal
-          customer={editCustomer}
-          onClose={() => setEditCustomer(null)}
-          onSaved={(c) => {
-            upsertCustomer(c);
-            setEditCustomer(null);
-          }}
-        />
-      )}
-      {debtCustomer && (
-        <DebtModal
-          customer={debtCustomer}
-          onClose={() => {
-            setDebtCustomer(null);
-            focusScan();
-          }}
-          onChanged={(d) => upsertCustomer({ ...debtCustomer, debt_balance: d })}
-        />
-      )}
+      {overlays}
     </div>
   );
 }

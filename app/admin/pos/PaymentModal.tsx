@@ -75,13 +75,13 @@ export default function PaymentModal({ total, customer, busy, onClose, onConfirm
           <button onClick={onClose} className="w-11 h-11 rounded-xl bg-gray-100 text-xl">✕</button>
         </div>
 
-        <div className="grid md:grid-cols-[220px_1fr] gap-5 p-6">
+        <div className="grid md:grid-cols-[220px_1fr] gap-4 sm:gap-5 p-4 sm:p-6">
           <div className="grid grid-cols-2 md:grid-cols-1 gap-3 content-start">
             {(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((m) => (
               <button
                 key={m}
                 onClick={() => setMethod(m)}
-                className={`h-16 rounded-2xl text-lg font-semibold border-2 flex items-center gap-3 px-4 ${
+                className={`h-14 sm:h-16 rounded-2xl text-base sm:text-lg font-semibold border-2 flex items-center gap-2 sm:gap-3 px-3 sm:px-4 ${
                   method === m ? "border-green-600 bg-green-50 text-green-800" : "border-gray-200 bg-white"
                 }`}
               >
@@ -95,7 +95,7 @@ export default function PaymentModal({ total, customer, busy, onClose, onConfirm
             <div className="rounded-2xl bg-gray-50 p-4 flex items-end justify-between">
               <div>
                 <div className="text-sm text-gray-500">To&apos;lov summasi</div>
-                <div className="text-4xl font-extrabold text-blue-700">{won(due)}</div>
+                <div className="text-3xl sm:text-4xl font-extrabold text-blue-700">{won(due)}</div>
               </div>
               {bonusUsed > 0 && (
                 <div className="text-right text-sm text-gray-500">
@@ -120,40 +120,40 @@ export default function PaymentModal({ total, customer, busy, onClose, onConfirm
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-2xl border p-4">
                     <div className="text-sm text-gray-500">Mijoz berdi</div>
-                    <div className="text-3xl font-bold">{won(received)}</div>
+                    <div className="text-2xl sm:text-3xl font-bold">{won(received)}</div>
                   </div>
                   <div className={`rounded-2xl p-4 ${cashShort ? "bg-red-50" : "bg-green-50"}`}>
                     <div className="text-sm text-gray-500">{cashShort ? "Yetmayapti" : "Qaytim"}</div>
-                    <div className={`text-4xl font-extrabold ${cashShort ? "text-red-600" : "text-green-700"}`}>
+                    <div className={`text-2xl sm:text-4xl font-extrabold ${cashShort ? "text-red-600" : "text-green-700"}`}>
                       {won(Math.abs(change))}
                     </div>
                   </div>
                 </div>
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-4 gap-2 sm:gap-3">
                   {BILLS.map((b) => (
                     <button
                       key={b}
                       onClick={() => setReceived((r) => r + b)}
-                      className="h-20 rounded-2xl bg-emerald-600 active:bg-emerald-700 text-white text-2xl font-bold shadow"
+                      className="h-16 sm:h-20 rounded-2xl bg-emerald-600 active:bg-emerald-700 text-white text-lg sm:text-2xl font-bold shadow"
                     >
                       {num(b)}
                     </button>
                   ))}
                 </div>
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-4 gap-2 sm:gap-3">
                   {COINS.map((c) => (
                     <button key={c} onClick={() => setReceived((r) => r + c)} className="h-14 rounded-2xl bg-amber-100 text-amber-900 text-xl font-semibold">
                       +{c}
                     </button>
                   ))}
-                  <button onClick={() => setReceived(due)} className="h-14 rounded-2xl bg-blue-100 text-blue-800 text-lg font-semibold">
+                  <button onClick={() => setReceived(due)} className="h-14 rounded-2xl bg-blue-100 text-blue-800 text-sm sm:text-lg font-semibold leading-tight">
                     Aniq summa
                   </button>
-                  <button onClick={() => setReceived(0)} className="h-14 rounded-2xl bg-gray-100 text-lg font-semibold">
+                  <button onClick={() => setReceived(0)} className="h-14 rounded-2xl bg-gray-100 text-sm sm:text-lg font-semibold">
                     Tozalash
                   </button>
                 </div>
-                <p className="text-sm text-gray-400">Kupyura tugmasini necha marta bossangiz, shuncha qo&apos;shiladi. Klaviaturadan ham summani terish mumkin.</p>
+                <p className="hidden sm:block text-sm text-gray-400">Kupyura tugmasini necha marta bossangiz, shuncha qo&apos;shiladi. Klaviaturadan ham summani terish mumkin.</p>
               </>
             )}
 
@@ -178,7 +178,7 @@ export default function PaymentModal({ total, customer, busy, onClose, onConfirm
             <button
               onClick={confirm}
               disabled={!canConfirm}
-              className="w-full h-20 rounded-2xl bg-green-600 disabled:bg-gray-300 text-white text-2xl font-bold shadow-lg"
+              className="w-full h-16 sm:h-20 rounded-2xl bg-green-600 disabled:bg-gray-300 text-white text-2xl font-bold shadow-lg"
             >
               {busy ? "Saqlanmoqda..." : "✓ Tasdiqlash (Enter)"}
             </button>

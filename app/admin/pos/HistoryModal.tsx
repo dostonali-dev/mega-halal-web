@@ -210,10 +210,10 @@ export default function HistoryModal({ storeName, onClose, onChanged }: { storeN
               const cancelled = s.status === "cancelled";
               return (
                 <div key={s.id} className={`rounded-xl border ${cancelled ? "bg-red-50/40" : ""}`}>
-                  <div onClick={() => toggle(s)} className="w-full flex items-center gap-3 p-3 cursor-pointer">
+                  <div onClick={() => toggle(s)} className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 p-3 cursor-pointer">
                     <b className="w-16">#{s.id}</b>
-                    <span className="text-gray-500 text-sm w-36">{formatSeoulDateTime(s.created_at)}</span>
-                    <span className="flex-1 min-w-0">
+                    <span className="text-gray-500 text-sm sm:w-36">{formatSeoulDateTime(s.created_at)}</span>
+                    <span className="flex-1 min-w-[140px]">
                       {s.customer_name ? (
                         <button
                           onClick={(e) => {
