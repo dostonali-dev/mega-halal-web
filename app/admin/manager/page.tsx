@@ -14,7 +14,7 @@ const TILES = [
   { href: "/admin/manager/suppliers", icon: "🏢", title: "Firmalar", desc: "Yetkazib beruvchilar, kodi, telefoni, mahsulotlari" },
   { href: "/admin/manager/purchases", icon: "📥", title: "Kirim (매입전표)", desc: "Firmadan kelgan tovarni qabul qilish — qoldiq va kelgan narx yangilanadi" },
   { href: "/admin/manager/stock", icon: "📦", title: "Ombor", desc: "Inventarizatsiya, hisobdan chiqarish, qoldiq harakatlari tarixi" },
-  { href: "/admin/manager/reports", icon: "📊", title: "Hisobotlar", desc: "Savdo, foyda, eng ko'p/kam sotilganlar, soatlar, kun yopish (마감)" },
+  { href: "/admin/manager/reports", icon: "📊", title: "Hisobotlar", desc: "Savdo, foyda, eng ko'p/kam sotilganlar, soatlar, smenalar (교대)" },
 ];
 
 export default function ManagerHome() {

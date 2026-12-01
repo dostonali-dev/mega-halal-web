@@ -25,6 +25,8 @@ import { DISPLAY_CHANNEL, DisplayMessage } from "@/lib/posDisplay";
 import { ReceiptData, desktopBridge, printReceipt } from "@/lib/posReceipt";
 import PosCameraScanner from "@/components/PosCameraScanner";
 import { useStaff } from "@/components/StaffGate";
+import { PosShift, fetchOpenShift, printHtml80, shiftReceiptHtml } from "@/lib/posShift";
+import { CloseShiftModal, ForeignShiftModal, OpenShiftModal, ShiftClosedModal } from "./ShiftModals";
 import PaymentModal, { PaymentResult } from "./PaymentModal";
 import FreeItemModal from "./FreeItemModal";
 import HistoryModal from "./HistoryModal";
@@ -69,7 +71,7 @@ function isTypingTarget(el: EventTarget | null) {
 
 export default function PosPage() {
   const router = useRouter();
-  const { staff, can } = useStaff();
+  const { staff, can, logout } = useStaff();
   const [checkedLogin, setCheckedLogin] = useState(false);
 
   const [products, setProducts] = useState<PosProduct[]>([]);
@@ -149,6 +151,24 @@ export default function PosPage() {
     return () => clearInterval(t);
   }, [lastSaleId]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // --- Smena (교대) ---
+  const [shift, setShift] = useState<PosShift | null>(null);
+  const [shiftReady, setShiftReady] = useState(false); // jadval bor va yuklandi
+  const [shiftLoaded, setShiftLoaded] = useState(false);
+  const [shiftClosing, setShiftClosing] = useState(false);
+  const [closedShift, setClosedShift] = useState<PosShift | null>(null);
+  const [foreignOk, setForeignOk] = useState(false);
+  useEffect(() => {
+    fetchOpenShift().then(({ shift: s, ready }) => {
+      setShift(s);
+      setShiftReady(ready);
+      setShiftLoaded(true);
+    });
+  }, []);
+  const foreignShift = !!shift && !!staff && shift.staff_id !== staff.id && !foreignOk;
+  const needOpen = shiftReady && shiftLoaded && !shift && !closedShift;
+  const shiftBlocking = needOpen || foreignShift || shiftClosing || !!closedShift;
 
   // --- Kirish tekshiruvi (boshqa admin sahifalari kabi) ---
   useEffect(() => {
@@ -585,8 +605,9 @@ export default function PosPage() {
   // --- To'lov ---
   const openPayment = useCallback(() => {
     if (!active?.lines.length) return;
+    if (shiftReady && !shift) return;
     setShowPayment(true);
-  }, [active?.lines.length]);
+  }, [active?.lines.length, shiftReady, shift]);
 
   const handlePaid = async (r: PaymentResult) => {
     if (!active || !totals) return;
@@ -685,7 +706,7 @@ export default function PosPage() {
   // --- Klaviatura: F2 = to'lov, skaner har doim shtrix maydoniga tushsin ---
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (showPayment || showHistory || showNewCustomer || editCustomer || debtCustomer || showFreeItem) return;
+      if (showPayment || showHistory || showNewCustomer || editCustomer || debtCustomer || showFreeItem || shiftBlocking) return;
       if (e.key === "F2") {
         e.preventDefault();
         openPayment();
@@ -699,7 +720,7 @@ export default function PosPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showPayment, showHistory, showNewCustomer, editCustomer, debtCustomer, showFreeItem, openPayment]);
+  }, [showPayment, showHistory, showNewCustomer, editCustomer, debtCustomer, showFreeItem, shiftBlocking, openPayment]);
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -834,6 +855,56 @@ export default function PosPage() {
           }}
         />
       )}
+
+      {/* Smena oynalari — ular turganda kassa ishlamaydi */}
+      {needOpen && (
+        <OpenShiftModal
+          staffId={staff?.id ?? null}
+          staffName={staff?.name ?? null}
+          onOpened={(s) => {
+            setShift(s);
+            setForeignOk(false);
+            focusScan();
+          }}
+          onLogout={() => logout({ stay: true })}
+        />
+      )}
+      {foreignShift && shift && !shiftClosing && (
+        <ForeignShiftModal
+          shift={shift}
+          isOwner={!!staff?.is_owner}
+          onCloseIt={() => setShiftClosing(true)}
+          onContinue={() => {
+            setForeignOk(true);
+            focusScan();
+          }}
+          onLogout={() => logout({ stay: true })}
+        />
+      )}
+      {shiftClosing && shift && (
+        <CloseShiftModal
+          shift={shift}
+          closedBy={staff?.name ?? null}
+          openItems={tabs.reduce((n, t) => n + t.lines.length, 0)}
+          onCancel={foreignShift ? () => setShiftClosing(false) : () => { setShiftClosing(false); focusScan(); }}
+          onClosed={(s) => {
+            setShiftClosing(false);
+            setShift(null);
+            setClosedShift(s);
+          }}
+        />
+      )}
+      {closedShift && (
+        <ShiftClosedModal
+          shift={closedShift}
+          showDiff={can("reports")}
+          onPrint={() => printHtml80(shiftReceiptHtml(closedShift, storeName, false))}
+          onFinish={() => {
+            setClosedShift(null);
+            logout({ stay: true });
+          }}
+        />
+      )}
     </>
   );
 
@@ -856,6 +927,11 @@ export default function PosPage() {
             <button onClick={() => setShowNewCustomer(true)} className="h-10 px-3 rounded-xl bg-gray-100 font-semibold text-sm">
               👤+
             </button>
+            {shift && (
+              <button onClick={() => setShiftClosing(true)} title="Smenani yopish" className="h-10 px-3 rounded-xl bg-gray-100 font-semibold text-sm">
+                🔒
+              </button>
+            )}
           </div>
           <div className="flex gap-2 overflow-x-auto -mx-1 px-1">
             {tabs.map((t) => (
@@ -1165,6 +1241,18 @@ export default function PosPage() {
         {loadError && <span className="text-red-600 text-sm max-w-md truncate">{loadError}</span>}
         <button onClick={loadData} title="Yangilash" className="h-11 w-11 rounded-xl border bg-white">⟳</button>
         <button onClick={toggleFullscreen} title="To'liq ekran" className="h-11 w-11 rounded-xl border bg-white">⛶</button>
+        {shift && (
+          <button
+            onClick={() => setShiftClosing(true)}
+            title="Smenani yopish (pulni sanash va chiqish)"
+            className="h-11 px-3 xl:px-4 rounded-xl border bg-white font-semibold whitespace-nowrap flex items-center gap-1"
+          >
+            🔒
+            <span className="hidden xl:inline text-sm">
+              {shift.staff_name} · {new Date(shift.opened_at).toLocaleTimeString("sv-SE", { timeZone: "Asia/Seoul" }).slice(0, 5)}
+            </span>
+          </button>
+        )}
         <button onClick={() => router.push("/admin")} className="h-11 px-3 xl:px-4 rounded-xl border bg-white text-red-600 font-semibold whitespace-nowrap">
           Chiqish
         </button>

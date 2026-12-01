@@ -5,10 +5,10 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { MProduct, fetchAllProducts } from "@/lib/manager";
 import { BarChart, ShareBar } from "./charts";
-import DayClose from "./DayClose";
+import ShiftsReport from "./ShiftsReport";
 import { METHOD_LABELS, Report, addDays, daysBetween, seoulDate, won } from "./types";
 
-type Tab = "overview" | "products" | "groups" | "close";
+type Tab = "overview" | "products" | "groups" | "shifts";
 type Sort = "qty" | "revenue" | "profit" | "least" | "unsold";
 const WEEKDAYS = ["", "Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"];
 
@@ -57,7 +57,7 @@ export default function ReportsPage() {
   }, [a, b, days]);
 
   useEffect(() => {
-    if (tab !== "close") load();
+    if (tab !== "shifts") load();
   }, [load, tab]);
   useEffect(() => {
     fetchAllProducts().then(setProducts);
@@ -79,7 +79,7 @@ export default function ReportsPage() {
                 ["overview", "📊 Umumiy"],
                 ["products", "📦 Mahsulotlar"],
                 ["groups", "🗂 Kategoriya / firma"],
-                ["close", "🔒 Kun yopish"],
+                ["shifts", "🔒 Smenalar"],
               ] as const
             ).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`h-10 px-4 rounded-xl font-semibold ${tab === k ? "bg-green-600 text-white" : "bg-gray-100"}`}>
@@ -88,7 +88,7 @@ export default function ReportsPage() {
             ))}
           </div>
         </div>
-        {tab !== "close" && (
+        {(
           <div className="flex gap-2 flex-wrap items-center">
             {presets().map((p) => (
               <button
@@ -111,7 +111,7 @@ export default function ReportsPage() {
       </div>
 
       <div className="p-4 max-w-6xl mx-auto">
-        {err && tab !== "close" && (
+        {err && tab !== "shifts" && (
           <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-red-700 mb-4">
             Hisobot yuklanmadi: {err}
             <br />
@@ -121,7 +121,7 @@ export default function ReportsPage() {
         {tab === "overview" && rep && <Overview rep={rep} prev={prev} from={a} to={b} days={days} />}
         {tab === "products" && rep && <ProductsTab rep={rep} products={products} from={a} to={b} />}
         {tab === "groups" && rep && <GroupsTab rep={rep} products={products} />}
-        {tab === "close" && <DayClose />}
+        {tab === "shifts" && <ShiftsReport from={a} to={b} />}
       </div>
     </div>
   );

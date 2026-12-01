@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { supabaseStaff } from "@/lib/supabaseStaff";
 import { Staff, hasPerm, pathPermission, staffEmail } from "@/lib/staff";
 
-type Ctx = { staff: Staff | null; can: (perm: string) => boolean; logout: () => Promise<void> };
+type Ctx = { staff: Staff | null; can: (perm: string) => boolean; logout: (opts?: { stay?: boolean }) => Promise<void> };
 const StaffContext = createContext<Ctx>({ staff: null, can: () => false, logout: async () => {} });
 export const useStaff = () => useContext(StaffContext);
 
@@ -112,11 +112,15 @@ export default function StaffGate({ children }: { children: React.ReactNode }) {
     await login();
   };
 
-  const logout = useCallback(async () => {
-    await supabaseStaff.auth.signOut();
-    await signedOut();
-    router.push("/admin");
-  }, [router, signedOut]);
+  // stay: true — sahifada qolinadi (kassada smena almashganda login oynasi shu yerda chiqadi)
+  const logout = useCallback(
+    async (opts?: { stay?: boolean }) => {
+      await supabaseStaff.auth.signOut();
+      await signedOut();
+      if (!opts?.stay) router.push("/admin");
+    },
+    [router, signedOut]
+  );
 
   const can = useCallback((perm: string) => hasPerm(staff, perm), [staff]);
 

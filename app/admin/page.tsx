@@ -13,7 +13,7 @@ export default function AdminPage() {
     { href: "/admin/pos", icon: "🧾", label: "Kassa (POS)", desc: "Do'kondagi kassa: skaner, to'lov, qarz, bonus" },
     { href: "/admin/pos-ads", icon: "📺", label: "Kassa reklamalari", desc: "Mijoz ekranidagi GIF/rasm/video reklamalar" },
     { href: "/admin/manager", icon: "📋", label: "Menejer", desc: "Mahsulotlar jadvali, kirim, ombor, narx yorlig'i" },
-    { href: "/admin/manager/reports", icon: "📈", label: "Kassa hisoboti", desc: "Do'kon savdosi, foyda, eng ko'p sotilganlar, kun yopish" },
+    { href: "/admin/manager/reports", icon: "📈", label: "Kassa hisoboti", desc: "Do'kon savdosi, foyda, eng ko'p sotilganlar, smenalar" },
     { href: "/admin/products", icon: "🔍", label: "Mahsulotlar", desc: "Qidirish, tahrirlash, o'chirish" },
     { href: "/admin/products/new", icon: "➕", label: "Mahsulot qo'shish", desc: "Yangi mahsulot qo'shish" },
     { href: "/admin/products/import", icon: "📥", label: "Excel import", desc: "Excel fayldan ommaviy mahsulot qo'shish" },
