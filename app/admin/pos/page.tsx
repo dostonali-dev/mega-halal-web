@@ -22,6 +22,7 @@ import {
   won,
 } from "@/lib/pos";
 import { DISPLAY_CHANNEL, DisplayMessage } from "@/lib/posDisplay";
+import { ReceiptData, printReceipt } from "@/lib/posReceipt";
 import PaymentModal, { PaymentResult } from "./PaymentModal";
 import HistoryModal from "./HistoryModal";
 import { DebtModal, EditDiscountModal, NewCustomerModal } from "./CustomerModals";
@@ -30,7 +31,16 @@ const TABS_KEY = "megaPosTabs";
 const ACTIVE_KEY = "megaPosActiveTab";
 
 type Toast = { text: string; kind: "ok" | "error" };
-type LastSale = { id: number; total: number; change: number | null; method: string; bonusEarned: number; customer: string | null };
+type LastSale = {
+  id: number;
+  total: number;
+  change: number | null;
+  method: string;
+  bonusEarned: number;
+  customer: string | null;
+  receipt: ReceiptData;
+  printed: boolean;
+};
 
 function beep(ok: boolean) {
   try {
@@ -63,6 +73,7 @@ export default function PosPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [todayCount, setTodayCount] = useState(0);
+  const [storeName, setStoreName] = useState("Mega supermarket");
 
   // Savdo tablari localStorage'da saqlanadi - sahifa yangilansa yoki
   // kompyuter o'chib-yonsa ham kutib turgan savdolar yo'qolmaydi.
@@ -131,14 +142,17 @@ export default function PosPage() {
   // --- Ma'lumotlarni yuklash ---
   const loadData = useCallback(async () => {
     try {
-      const [prods, custs, countRes] = await Promise.all([
+      const [prods, custs, countRes, settingsRes] = await Promise.all([
         fetchAllRows<PosProduct>("products", "id", true),
         fetchAllRows<PosCustomer>("profiles", "created_at", false),
         supabase
           .from("pos_sales")
           .select("id", { count: "exact", head: true })
+          .neq("status", "cancelled")
           .gte("created_at", seoulDateToUTCISOStart(todaySeoulDateKey())),
+        supabase.from("pos_settings").select("store_name").eq("id", 1).maybeSingle(),
       ]);
+      if (settingsRes.data?.store_name) setStoreName(settingsRes.data.store_name);
       setProducts(prods);
       setCustomers(custs);
       setTodayCount(countRes.count || 0);
@@ -546,6 +560,23 @@ export default function PosPage() {
       method: PAYMENT_LABELS[r.method],
       bonusEarned: Number(res.bonus_earned) || 0,
       customer: c?.name ?? null,
+      printed: false,
+      receipt: {
+        saleId: res.sale_id,
+        createdAt: new Date().toISOString(),
+        storeName,
+        lines: active.lines.map((l) => ({ name: l.name, qty: l.qty, unitPrice: l.unitPrice, total: lineTotal(l) })),
+        subtotal: totals.subtotal,
+        itemDiscount: totals.itemDiscount,
+        customerDiscount: totals.customerDiscount,
+        bonusUsed: r.bonusUsed,
+        total: r.total,
+        method: PAYMENT_LABELS[r.method],
+        cashReceived: r.cashReceived,
+        change: r.change,
+        customerName: c?.name ?? null,
+        bonusEarned: Number(res.bonus_earned) || 0,
+      },
     });
     channelRef.current?.postMessage({
       type: "paid",
@@ -981,7 +1012,7 @@ export default function PosPage() {
 
       {lastSale && !showPayment && (
         <div className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center" onClick={() => { setLastSale(null); focusScan(); }}>
-          <div className="bg-white rounded-3xl shadow-2xl px-12 py-8 text-center min-w-[420px]">
+          <div className="bg-white rounded-3xl shadow-2xl px-12 py-8 text-center min-w-[460px]">
             <div className="text-5xl mb-2">✅</div>
             <div className="text-lg text-gray-500">
               Chek #{lastSale.id} · {lastSale.method}
@@ -995,7 +1026,20 @@ export default function PosPage() {
               </div>
             )}
             {lastSale.bonusEarned > 0 && <div className="mt-3 text-green-700 text-lg">🎁 Bonus yozildi: {won(lastSale.bonusEarned)}</div>}
-            <div className="mt-4 text-sm text-gray-400">Davom etish uchun istalgan joyni bosing yoki keyingi mahsulotni skanerlang</div>
+            <div className="mt-6 flex gap-3 justify-center">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  printReceipt(lastSale.receipt);
+                  setLastSale({ ...lastSale, printed: true });
+                }}
+                className="h-16 px-8 rounded-2xl bg-gray-900 text-white text-xl font-bold shadow active:scale-95"
+              >
+                🧾 {lastSale.printed ? "Yana chek chiqarish" : "Chek chiqarish"}
+              </button>
+              <button className="h-16 px-8 rounded-2xl bg-gray-100 text-xl font-semibold">Yopish</button>
+            </div>
+            <div className="mt-4 text-sm text-gray-400">Chek kerak bo&apos;lmasa — keyingi mahsulotni skanerlayvering. Chekni keyin &quot;Tarix&quot;dan ham chiqarish mumkin.</div>
           </div>
         </div>
       )}
@@ -1024,7 +1068,16 @@ export default function PosPage() {
           onConfirm={handlePaid}
         />
       )}
-      {showHistory && <HistoryModal onClose={() => setShowHistory(false)} />}
+      {showHistory && (
+        <HistoryModal
+          storeName={storeName}
+          onClose={() => {
+            setShowHistory(false);
+            focusScan();
+          }}
+          onChanged={loadData}
+        />
+      )}
       {showNewCustomer && (
         <NewCustomerModal
           onClose={() => setShowNewCustomer(false)}
