@@ -12,12 +12,10 @@ const TILES = [
     desc: "Narxi o'zgargan mahsulotlarga yangi yorliq chiqarish",
   },
   { href: "/admin/manager/suppliers", icon: "🏢", title: "Firmalar", desc: "Yetkazib beruvchilar, kodi, telefoni, mahsulotlari" },
+  { href: "/admin/manager/purchases", icon: "📥", title: "Kirim (매입전표)", desc: "Firmadan kelgan tovarni qabul qilish — qoldiq va kelgan narx yangilanadi" },
+  { href: "/admin/manager/stock", icon: "📦", title: "Ombor", desc: "Inventarizatsiya, hisobdan chiqarish, qoldiq harakatlari tarixi" },
 ];
-const SOON = [
-  { icon: "📥", title: "Kirim (매입전표)", desc: "Firmadan kelgan tovarni kiritish" },
-  { icon: "📦", title: "Ombor", desc: "Inventarizatsiya, hisobdan chiqarish" },
-  { icon: "📊", title: "Hisobotlar", desc: "Kunlik/oylik savdo, eng ko'p/kam sotilgan, foyda" },
-];
+const SOON = [{ icon: "📊", title: "Hisobotlar", desc: "Kunlik/oylik savdo, eng ko'p/kam sotilgan, foyda" }];
 
 export default function ManagerHome() {
   return (
