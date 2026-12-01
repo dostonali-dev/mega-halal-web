@@ -85,6 +85,17 @@ body { font-family: Arial, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; c
 }
 
 export function printLabels(t: LabelTemplate, items: { product: LabelProduct; qty: number }[], offset?: LabelOffset) {
+  const desk = (window as unknown as {
+    megaDesktop?: { print: (job: { kind: "label"; html: string; widthMm: number; heightMm: number }) => Promise<{ ok: boolean; error?: string }> };
+  }).megaDesktop;
+  if (desk) {
+    // Desktop dasturda — oynasiz, to'g'ridan-to'g'ri yorliq printeriga
+    const tpl = LABEL_TEMPLATES.find((x) => x.key === t)!;
+    desk.print({ kind: "label", html: labelsHtml(t, items, offset), widthMm: tpl.w, heightMm: tpl.h }).then((r) => {
+      if (!r.ok) alert("Yorliq chiqmadi: " + (r.error || "printer xatosi"));
+    });
+    return;
+  }
   const iframe = document.createElement("iframe");
   iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
   document.body.appendChild(iframe);

@@ -74,17 +74,19 @@ export default function PosCameraScanner({ onScan, onClose }: Props) {
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[100] bg-black flex flex-col">
-      <div className="flex items-center justify-between px-4 pb-3" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 12px)" }}>
+    <div className="fixed inset-0 z-[100] bg-black flex flex-col" style={{ height: "100dvh" }}>
+      <div className="shrink-0 flex items-center justify-between px-4 pb-3" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 12px)" }}>
         <div className="text-white font-semibold">📷 Shtrix-kodni kameraga to&apos;g&apos;rilang</div>
         <button onClick={onClose} className="h-11 px-5 rounded-xl bg-green-600 text-white font-bold">
           Tayyor
         </button>
       </div>
-      <div className="flex-1 flex items-center justify-center">
+      {/* Kamera ko'rinishi ekran balandligiga sig'adi — pastdagi natija qatori doim to'liq ko'rinadi */}
+      <style>{`#pos-camera-view video { max-height: 55dvh !important; object-fit: cover; }`}</style>
+      <div className="flex-1 min-h-0 overflow-hidden flex items-center justify-center">
         <div id="pos-camera-view" className="w-full max-w-md" />
       </div>
-      <div className="p-4" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)" }}>
+      <div className="shrink-0 p-4" style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 16px)" }}>
         {error ? (
           <div className="rounded-2xl bg-red-600 text-white p-4 font-semibold">{error}</div>
         ) : last ? (

@@ -22,10 +22,11 @@ import {
   won,
 } from "@/lib/pos";
 import { DISPLAY_CHANNEL, DisplayMessage } from "@/lib/posDisplay";
-import { ReceiptData, printReceipt } from "@/lib/posReceipt";
+import { ReceiptData, desktopBridge, printReceipt } from "@/lib/posReceipt";
 import PosCameraScanner from "@/components/PosCameraScanner";
 import { useStaff } from "@/components/StaffGate";
 import PaymentModal, { PaymentResult } from "./PaymentModal";
+import FreeItemModal from "./FreeItemModal";
 import HistoryModal from "./HistoryModal";
 import { DebtModal, EditDiscountModal, NewCustomerModal } from "./CustomerModals";
 
@@ -112,6 +113,7 @@ export default function PosPage() {
   const [toast, setToast] = useState<Toast | null>(null);
   const [lastSale, setLastSale] = useState<LastSale | null>(null);
   const [showCamera, setShowCamera] = useState(false);
+  const [showFreeItem, setShowFreeItem] = useState(false);
   const [showCustomerSheet, setShowCustomerSheet] = useState(false);
   const [editQtyKey, setEditQtyKey] = useState<string | null>(null);
   // Telefon / kichik ekran — alohida, qulay ko'rinish
@@ -275,6 +277,13 @@ export default function PosPage() {
   }, [displayKey]);
 
   const openCustomerDisplay = async () => {
+    const desk = desktopBridge();
+    if (desk) {
+      // Desktop dasturda — mijoz ekrani o'zi ikkinchi monitorda ochiladi
+      await desk.openCustomerDisplay();
+      focusScan();
+      return;
+    }
     const url = "/admin/pos/ekran";
     let features = "popup,width=1280,height=800";
     // Chrome'da ruxsat berilsa, oynani avtomatik ravishda ikkinchi monitorga qo'yamiz
@@ -335,6 +344,34 @@ export default function PosPage() {
     },
     [updateActive]
   );
+
+  // Narxi qo'lda yoziladigan "Mahsulot" (shtrix-kodsiz tovar uchun)
+  const addCustomLine = (name: string, unitPrice: number, qty = 1) => {
+    const line: CartLine = {
+      key: Math.random().toString(36).slice(2),
+      productId: null,
+      name: name.trim() || "Mahsulot",
+      barcode: null,
+      unitPrice,
+      qty,
+      discountWon: 0,
+      discountPct: 0,
+    };
+    updateActive((t) => ({ ...t, lines: [...t.lines, line] }));
+    setTimeout(() => setSelectedKey(line.key), 0);
+    setLastSale(null);
+    beep(true);
+  };
+
+  // Pul tortmasi (faqat "Mega Kassa" desktop dasturida)
+  const hasDrawer = typeof window !== "undefined" && !!desktopBridge()?.openDrawer;
+  const openDrawer = (reason: "manual" | "cash") => {
+    desktopBridge()
+      ?.openDrawer?.(reason)
+      .then((r) => {
+        if (!r.ok && reason === "manual") showToast("Tortma ochilmadi: " + (r.error || "printer xatosi"), "error");
+      });
+  };
 
   // Shtrix-kod bo'yicha mahsulotni topib savatga qo'shadi (skaner va kamera uchun umumiy)
   const scanCode = (raw: string): { ok: boolean; label: string } => {
@@ -622,6 +659,7 @@ export default function PosPage() {
         bonusEarned: Number(res.bonus_earned) || 0,
       },
     });
+    if (r.method === "cash") openDrawer("cash");
     channelRef.current?.postMessage({
       type: "paid",
       total: r.total,
@@ -647,7 +685,7 @@ export default function PosPage() {
   // --- Klaviatura: F2 = to'lov, skaner har doim shtrix maydoniga tushsin ---
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (showPayment || showHistory || showNewCustomer || editCustomer || debtCustomer) return;
+      if (showPayment || showHistory || showNewCustomer || editCustomer || debtCustomer || showFreeItem) return;
       if (e.key === "F2") {
         e.preventDefault();
         openPayment();
@@ -661,7 +699,7 @@ export default function PosPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showPayment, showHistory, showNewCustomer, editCustomer, debtCustomer, openPayment]);
+  }, [showPayment, showHistory, showNewCustomer, editCustomer, debtCustomer, showFreeItem, openPayment]);
 
   const toggleFullscreen = () => {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -783,6 +821,19 @@ export default function PosPage() {
         />
       )}
       {showCamera && <PosCameraScanner onScan={scanCode} onClose={() => setShowCamera(false)} />}
+      {showFreeItem && (
+        <FreeItemModal
+          onClose={() => {
+            setShowFreeItem(false);
+            focusScan();
+          }}
+          onAdd={(name, price, qty) => {
+            addCustomLine(name, price, qty);
+            setShowFreeItem(false);
+            focusScan();
+          }}
+        />
+      )}
     </>
   );
 
@@ -890,8 +941,15 @@ export default function PosPage() {
           )}
 
           {/* Tez tugmalar */}
-          {quickProducts.length > 0 && !productQuery && (
+          {!productQuery && (
             <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
+              <button
+                onClick={() => setShowFreeItem(true)}
+                className="shrink-0 h-14 px-3 rounded-2xl border-2 border-dashed border-green-500 bg-green-50 text-green-800 text-sm font-bold text-left"
+              >
+                ➕ Mahsulot
+                <span className="block text-xs font-normal">narxni yozish</span>
+              </button>
               {quickProducts.map((p) => (
                 <button key={p.id} onClick={() => addProduct(p)} className="shrink-0 h-14 px-3 rounded-2xl bg-white border text-sm font-semibold text-left">
                   {p.name}
@@ -1070,36 +1128,49 @@ export default function PosPage() {
   return (
     <div className="pos-shell h-screen flex flex-col bg-slate-100 text-gray-900 select-none overflow-hidden">
       {/* Yuqori panel */}
-      <header className="flex items-center gap-3 px-4 h-16 bg-white border-b border-gray-200 shrink-0">
+      <header className="flex items-center gap-2 xl:gap-3 px-3 xl:px-4 h-16 bg-white border-b border-gray-200 shrink-0 min-w-0">
         <div className="flex items-baseline gap-1 mr-2">
           <span className="text-2xl font-black text-green-700 tracking-tight">MEGA</span>
           <span className="text-sm font-bold text-gray-400">POS</span>
         </div>
-        <button onClick={() => setShowNewCustomer(true)} className="h-11 px-4 rounded-xl border bg-white hover:bg-gray-50 font-semibold">
-          👤 Yangi mijoz
+        <button onClick={() => setShowNewCustomer(true)} title="Yangi mijoz" className="h-11 px-3 xl:px-4 rounded-xl border bg-white hover:bg-gray-50 font-semibold whitespace-nowrap">
+          👤<span className="hidden xl:inline"> Yangi mijoz</span>
         </button>
-        <button onClick={() => setShowHistory(true)} className="h-11 px-4 rounded-xl border bg-white hover:bg-gray-50 font-semibold">
-          🕘 Tarix <span className="ml-1 px-2 rounded-lg bg-blue-100 text-blue-700">{todayCount}</span>
+        <button onClick={() => setShowHistory(true)} title="Tarix" className="h-11 px-3 xl:px-4 rounded-xl border bg-white hover:bg-gray-50 font-semibold whitespace-nowrap">
+          🕘<span className="hidden xl:inline"> Tarix</span> <span className="ml-1 px-2 rounded-lg bg-blue-100 text-blue-700">{todayCount}</span>
         </button>
         <button
           onClick={() => setEditQuick((v) => !v)}
-          className={`h-11 px-4 rounded-xl border font-semibold ${editQuick ? "bg-amber-100 border-amber-400" : "bg-white hover:bg-gray-50"}`}
+          title="Tez tugmalarni sozlash"
+          className={`h-11 px-3 xl:px-4 rounded-xl border font-semibold whitespace-nowrap ${editQuick ? "bg-amber-100 border-amber-400" : "bg-white hover:bg-gray-50"}`}
         >
-          📌 Tez tugmalar
+          📌<span className="hidden xl:inline"> Tez tugmalar</span>
         </button>
-        <button onClick={openCustomerDisplay} className="h-11 px-4 rounded-xl border bg-white hover:bg-gray-50 font-semibold">
-          📺 Mijoz ekrani
+        <button onClick={openCustomerDisplay} title="Mijoz ekrani" className="h-11 px-3 xl:px-4 rounded-xl border bg-white hover:bg-gray-50 font-semibold whitespace-nowrap">
+          📺<span className="hidden xl:inline"> Mijoz ekrani</span>
         </button>
+        {hasDrawer && (
+          <button
+            onClick={() => {
+              openDrawer("manual");
+              focusScan();
+            }}
+            title="Pul tortmasini ochish"
+            className="h-11 px-3 xl:px-4 rounded-xl border-2 border-amber-400 bg-amber-50 font-bold whitespace-nowrap active:scale-95"
+          >
+            💰<span className="hidden xl:inline"> Tortma</span>
+          </button>
+        )}
         <div className="flex-1" />
         {loadError && <span className="text-red-600 text-sm max-w-md truncate">{loadError}</span>}
         <button onClick={loadData} title="Yangilash" className="h-11 w-11 rounded-xl border bg-white">⟳</button>
         <button onClick={toggleFullscreen} title="To'liq ekran" className="h-11 w-11 rounded-xl border bg-white">⛶</button>
-        <button onClick={() => router.push("/admin")} className="h-11 px-4 rounded-xl border bg-white text-red-600 font-semibold">
+        <button onClick={() => router.push("/admin")} className="h-11 px-3 xl:px-4 rounded-xl border bg-white text-red-600 font-semibold whitespace-nowrap">
           Chiqish
         </button>
       </header>
 
-      <div className="flex-1 grid grid-cols-[1fr_340px] min-h-0">
+      <div className="flex-1 grid grid-cols-[minmax(0,1fr)_270px] xl:grid-cols-[minmax(0,1fr)_340px] min-h-0">
         {/* Chap tomon: savdo */}
         <section className="flex flex-col min-h-0 p-3 gap-3">
           {/* Tablar */}
@@ -1209,12 +1280,12 @@ export default function PosPage() {
 
           {/* Savat jadvali */}
           <div className="flex-1 min-h-0 bg-white rounded-2xl border flex flex-col overflow-hidden">
-            <div className="grid grid-cols-[40px_1fr_150px_110px_190px_120px_44px] gap-2 px-4 py-2 text-xs font-semibold text-gray-400 uppercase border-b border-gray-200 shrink-0">
+            <div className="grid grid-cols-[28px_minmax(0,1fr)_118px_80px_92px_36px] xl:grid-cols-[40px_minmax(0,1fr)_150px_110px_190px_120px_44px] gap-2 px-4 py-2 text-xs font-semibold text-gray-400 uppercase border-b border-gray-200 shrink-0">
               <span>#</span>
               <span>Nomi</span>
               <span className="text-center">Miqdor</span>
               <span className="text-right">Narx</span>
-              <span className="text-center">Chegirma (₩ / %)</span>
+              <span className="text-center hidden xl:block">Chegirma (₩ / %)</span>
               <span className="text-right">Jami</span>
               <span />
             </div>
@@ -1236,7 +1307,7 @@ export default function PosPage() {
                       setPadTarget("qty");
                       setPadBuffer("");
                     }}
-                    className={`grid grid-cols-[40px_1fr_150px_110px_190px_120px_44px] gap-2 items-center px-4 py-2 border-b border-gray-200 cursor-pointer ${
+                    className={`grid grid-cols-[28px_minmax(0,1fr)_118px_80px_92px_36px] xl:grid-cols-[40px_minmax(0,1fr)_150px_110px_190px_120px_44px] gap-2 items-center px-4 py-2 border-b border-gray-200 cursor-pointer ${
                       sel ? "bg-blue-50 ring-2 ring-inset ring-blue-500" : "hover:bg-gray-50"
                     }`}
                   >
@@ -1248,7 +1319,7 @@ export default function PosPage() {
                     <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
                       <button
                         onClick={() => (l.qty > 1 ? updateLine(l.key, { qty: Math.round((l.qty - 1) * 1000) / 1000 }) : removeLine(l.key))}
-                        className="w-10 h-10 rounded-xl bg-gray-100 text-xl"
+                        className="w-9 h-10 xl:w-10 rounded-xl bg-gray-100 text-xl"
                       >
                         −
                       </button>
@@ -1260,14 +1331,14 @@ export default function PosPage() {
                           if (v > 0) updateLine(l.key, { qty: v });
                         }}
                         onFocus={() => setSelectedKey(l.key)}
-                        className="w-14 h-10 text-center rounded-xl border font-bold select-text"
+                        className="w-11 xl:w-14 h-10 text-center rounded-xl border font-bold select-text"
                       />
-                      <button onClick={() => updateLine(l.key, { qty: Math.round((l.qty + 1) * 1000) / 1000 })} className="w-10 h-10 rounded-xl bg-gray-100 text-xl">
+                      <button onClick={() => updateLine(l.key, { qty: Math.round((l.qty + 1) * 1000) / 1000 })} className="w-9 h-10 xl:w-10 rounded-xl bg-gray-100 text-xl">
                         +
                       </button>
                     </div>
                     <span className="text-right">{won(l.unitPrice)}</span>
-                    <div className="flex items-center gap-1 justify-center" onClick={(e) => e.stopPropagation()}>
+                    <div className="hidden xl:flex items-center gap-1 justify-center" onClick={(e) => e.stopPropagation()}>
                       <input
                         value={l.discountWon || ""}
                         placeholder="0 ₩"
@@ -1301,6 +1372,16 @@ export default function PosPage() {
 
           {/* Tez tugmalar */}
           <div className="shrink-0 flex flex-wrap gap-2 max-h-36 overflow-auto">
+            <button
+              onClick={(e) => {
+                (e.currentTarget as HTMLButtonElement).blur();
+                setShowFreeItem(true);
+              }}
+              className="h-14 px-4 rounded-2xl border-2 border-dashed border-green-500 bg-green-50 text-green-800 font-bold shadow-sm active:scale-95 transition"
+            >
+              ➕ Mahsulot
+              <span className="block text-xs font-normal">narxni yozish</span>
+            </button>
             {quickProducts.length === 0 && (
               <div className="text-sm text-gray-400 px-1">
                 Tez tugmalar yo&apos;q. &quot;📌 Tez tugmalar&quot;ni yoqib, qidiruvdan mahsulotni 📌 bilan qo&apos;shing.
@@ -1434,7 +1515,7 @@ export default function PosPage() {
                 <button
                   key={k}
                   onClick={() => pressPad(k)}
-                  className={`h-14 rounded-xl text-xl font-semibold active:scale-95 transition ${
+                  className={`h-12 xl:h-14 rounded-xl text-xl font-semibold active:scale-95 transition ${
                     k === "✓" ? "bg-blue-600 text-white" : k === "C" ? "bg-red-50 text-red-600" : k === "⌫" ? "bg-gray-200" : "bg-gray-100"
                   }`}
                 >

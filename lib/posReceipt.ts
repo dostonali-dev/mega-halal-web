@@ -73,7 +73,27 @@ ${d.bonusEarned > 0 ? row("Yozilgan bonus", "+" + n(d.bonusEarned)) : ""}
 </body></html>`;
 }
 
+type DesktopBridge = {
+  print: (job: { kind: "receipt" | "label"; html: string; widthMm: number; heightMm?: number }) => Promise<{ ok: boolean; error?: string }>;
+  openCustomerDisplay: () => Promise<void>;
+  openDrawer?: (reason: "manual" | "cash") => Promise<{ ok: boolean; error?: string }>;
+};
+
+// "Mega Kassa" desktop dasturi ichida ochilgan bo'lsa — uning ko'prigi
+export function desktopBridge(): DesktopBridge | null {
+  if (typeof window === "undefined") return null;
+  return ((window as unknown as { megaDesktop?: DesktopBridge }).megaDesktop as DesktopBridge) || null;
+}
+
 export function printReceipt(d: ReceiptData) {
+  const desk = desktopBridge();
+  if (desk) {
+    // Desktop dasturda — oynasiz, to'g'ridan-to'g'ri chek printeriga
+    desk.print({ kind: "receipt", html: receiptHtml(d), widthMm: 80 }).then((r) => {
+      if (!r.ok) alert("Chek chiqmadi: " + (r.error || "printer xatosi"));
+    });
+    return;
+  }
   const iframe = document.createElement("iframe");
   iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
   document.body.appendChild(iframe);

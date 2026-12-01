@@ -16,7 +16,8 @@ export default function CustomerDisplayPage() {
   const [paid, setPaid] = useState<PaidMsg | null>(null);
   const [ads, setAds] = useState<PosAd[]>([]);
   const [adIndex, setAdIndex] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  // Desktop dasturda oyna allaqachon to'liq ekran — maslahat kerak emas
+  const [isFullscreen, setIsFullscreen] = useState(() => typeof window !== "undefined" && "megaDesktop" in window);
   const [clock, setClock] = useState("");
   const afterPaidKey = useRef<string | null>(null);
   const paidTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -90,7 +91,7 @@ export default function CustomerDisplayPage() {
   }, []);
 
   useEffect(() => {
-    const onFs = () => setIsFullscreen(!!document.fullscreenElement);
+    const onFs = () => setIsFullscreen(!!document.fullscreenElement || "megaDesktop" in window);
     document.addEventListener("fullscreenchange", onFs);
     return () => document.removeEventListener("fullscreenchange", onFs);
   }, []);
