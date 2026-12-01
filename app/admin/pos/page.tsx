@@ -21,6 +21,7 @@ import {
   productPrice,
   won,
 } from "@/lib/pos";
+import { DISPLAY_CHANNEL, DisplayMessage } from "@/lib/posDisplay";
 import PaymentModal, { PaymentResult } from "./PaymentModal";
 import HistoryModal from "./HistoryModal";
 import { DebtModal, EditDiscountModal, NewCustomerModal } from "./CustomerModals";
@@ -177,6 +178,77 @@ export default function PosPage() {
 
   const active = tabs.find((t) => t.id === activeId) || tabs[0];
   const totals = active ? cartTotals(active) : null;
+
+  // --- Mijoz ekrani (ikkinchi monitor) bilan aloqa ---
+  const channelRef = useRef<BroadcastChannel | null>(null);
+  const displayStateRef = useRef<DisplayMessage | null>(null);
+  const displayState: DisplayMessage | null =
+    active && totals
+      ? {
+          type: "state",
+          lines: active.lines.map((l) => ({
+            key: l.key,
+            name: l.name,
+            qty: l.qty,
+            unitPrice: l.unitPrice,
+            total: lineTotal(l),
+            discount: Math.round(l.unitPrice * l.qty) - lineTotal(l),
+          })),
+          subtotal: totals.subtotal,
+          discount: totals.itemDiscount + totals.customerDiscount,
+          total: totals.total,
+          count: totals.count,
+          customer: active.customer
+            ? {
+                name: active.customer.name,
+                discountPct: Number(active.customer.discount_percent) || 0,
+                bonus: Number(active.customer.bonus_balance) || 0,
+              }
+            : null,
+        }
+      : null;
+  const displayKey = JSON.stringify(displayState);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const ch = new BroadcastChannel(DISPLAY_CHANNEL);
+    channelRef.current = ch;
+    ch.onmessage = (e: MessageEvent<DisplayMessage>) => {
+      if (e.data?.type === "hello" && displayStateRef.current) ch.postMessage(displayStateRef.current);
+    };
+    return () => {
+      ch.close();
+      channelRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    displayStateRef.current = displayState;
+    if (displayState) channelRef.current?.postMessage(displayState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayKey]);
+
+  const openCustomerDisplay = async () => {
+    const url = "/admin/pos/ekran";
+    let features = "popup,width=1280,height=800";
+    // Chrome'da ruxsat berilsa, oynani avtomatik ravishda ikkinchi monitorga qo'yamiz
+    try {
+      const w = window as unknown as {
+        getScreenDetails?: () => Promise<{ screens: { isPrimary: boolean; availLeft: number; availTop: number; availWidth: number; availHeight: number }[] }>;
+      };
+      if (w.getScreenDetails) {
+        const details = await w.getScreenDetails();
+        const other = details.screens.find((sc) => !sc.isPrimary);
+        if (other) {
+          features = `popup,left=${other.availLeft},top=${other.availTop},width=${other.availWidth},height=${other.availHeight}`;
+        }
+      }
+    } catch {
+      /* ruxsat berilmasa - oddiy oyna ochiladi, qo'lda suriladi */
+    }
+    window.open(url, "megaPosDisplay", features);
+    focusScan();
+  };
 
   const updateActive = useCallback(
     (fn: (t: CartTab) => CartTab) => {
@@ -399,6 +471,14 @@ export default function PosPage() {
       bonusEarned: Number(res.bonus_earned) || 0,
       customer: c?.name ?? null,
     });
+    channelRef.current?.postMessage({
+      type: "paid",
+      total: r.total,
+      change: r.change,
+      bonusEarned: Number(res.bonus_earned) || 0,
+      method: PAYMENT_LABELS[r.method],
+      customerName: c?.name ?? null,
+    } satisfies DisplayMessage);
     setTodayCount((n) => n + 1);
     setShowPayment(false);
     setSelectedKey(null);
@@ -462,6 +542,9 @@ export default function PosPage() {
           className={`h-11 px-4 rounded-xl border font-semibold ${editQuick ? "bg-amber-100 border-amber-400" : "bg-white hover:bg-gray-50"}`}
         >
           📌 Tez tugmalar
+        </button>
+        <button onClick={openCustomerDisplay} className="h-11 px-4 rounded-xl border bg-white hover:bg-gray-50 font-semibold">
+          📺 Mijoz ekrani
         </button>
         <div className="flex-1" />
         {loadError && <span className="text-red-600 text-sm max-w-md truncate">{loadError}</span>}
