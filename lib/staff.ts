@@ -26,7 +26,7 @@ export function pathPermission(pathname: string): string {
   if (p.startsWith("/admin/staff")) return "owner";
   if (p.startsWith("/admin/pos-ads")) return "marketing";
   if (p.startsWith("/admin/pos")) return "pos";
-  if (p.startsWith("/admin/products") || p.startsWith("/admin/categories")) return "products";
+  if (p.startsWith("/admin/products") || p.startsWith("/admin/categories") || p.startsWith("/admin/manager")) return "products";
   if (p.startsWith("/admin/orders")) return "orders";
   if (p.startsWith("/admin/customers")) return "customers";
   if (p.startsWith("/admin/reports")) return "reports";

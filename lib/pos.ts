@@ -4,6 +4,7 @@ export type PosProduct = {
   id: number;
   name: string;
   price: number;
+  store_price?: number | null;
   discount_price?: number | null;
   product_code?: string | null;
   stock?: number | null;
@@ -51,12 +52,12 @@ export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   debt: "Qarz",
 };
 
-// Mahsulotning kassadagi sotuv narxi: chegirma narxi bo'lsa o'sha, bo'lmasa
-// oddiy narx (ilovadagi kabi).
 export function productPrice(p: PosProduct): number {
+  // Kassada do'kon narxi ishlatiladi (bo'lmasa — oddiy narx)
+  const base = p.store_price != null ? Number(p.store_price) : Number(p.price) || 0;
   const d = Number(p.discount_price);
-  if (d > 0 && d < Number(p.price)) return d;
-  return Number(p.price) || 0;
+  if (d > 0 && d < base) return d;
+  return base;
 }
 
 export function lineGross(l: CartLine) {
