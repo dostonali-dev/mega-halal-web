@@ -14,8 +14,8 @@ const TILES = [
   { href: "/admin/manager/suppliers", icon: "🏢", title: "Firmalar", desc: "Yetkazib beruvchilar, kodi, telefoni, mahsulotlari" },
   { href: "/admin/manager/purchases", icon: "📥", title: "Kirim (매입전표)", desc: "Firmadan kelgan tovarni qabul qilish — qoldiq va kelgan narx yangilanadi" },
   { href: "/admin/manager/stock", icon: "📦", title: "Ombor", desc: "Inventarizatsiya, hisobdan chiqarish, qoldiq harakatlari tarixi" },
+  { href: "/admin/manager/reports", icon: "📊", title: "Hisobotlar", desc: "Savdo, foyda, eng ko'p/kam sotilganlar, soatlar, kun yopish (마감)" },
 ];
-const SOON = [{ icon: "📊", title: "Hisobotlar", desc: "Kunlik/oylik savdo, eng ko'p/kam sotilgan, foyda" }];
 
 export default function ManagerHome() {
   return (
@@ -34,16 +34,6 @@ export default function ManagerHome() {
               <div className="font-bold mt-2">{t.title}</div>
               <div className="text-sm text-gray-500 mt-1">{t.desc}</div>
             </Link>
-          ))}
-        </div>
-        <h2 className="text-sm font-semibold text-gray-500 mt-8 mb-3">Tez orada</h2>
-        <div className="grid sm:grid-cols-3 gap-4 opacity-60">
-          {SOON.map((t) => (
-            <div key={t.title} className="bg-white rounded-2xl border p-5">
-              <div className="text-3xl">{t.icon}</div>
-              <div className="font-bold mt-2">{t.title}</div>
-              <div className="text-sm text-gray-500 mt-1">{t.desc}</div>
-            </div>
           ))}
         </div>
       </div>
