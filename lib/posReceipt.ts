@@ -82,9 +82,11 @@ export function printReceipt(d: ReceiptData) {
   doc.open();
   doc.write(receiptHtml(d));
   doc.close();
+  // Chop etilgandan keyin fokus kassaga qaytadi — skaner darhol ishlayversin
+  const prev = document.activeElement as HTMLElement | null;
   const go = () => {
-    iframe.contentWindow?.focus();
     iframe.contentWindow?.print();
+    prev?.focus();
     setTimeout(() => iframe.remove(), 2000);
   };
   // Shriftlar yuklanishini kutib, keyin chop etamiz

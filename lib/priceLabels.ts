@@ -93,9 +93,10 @@ export function printLabels(t: LabelTemplate, items: { product: LabelProduct; qt
   doc.open();
   doc.write(labelsHtml(t, items, offset));
   doc.close();
+  const prev = document.activeElement as HTMLElement | null;
   setTimeout(() => {
-    iframe.contentWindow?.focus();
     iframe.contentWindow?.print();
+    prev?.focus();
     setTimeout(() => iframe.remove(), 3000);
   }, 300);
 }

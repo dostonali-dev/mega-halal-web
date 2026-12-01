@@ -127,6 +127,25 @@ export default function PosPage() {
   useEffect(() => {
     lastSaleRef.current = lastSale;
   }, [lastSale]);
+
+  // To'lovdan keyingi oyna 15 soniyadan keyin o'zi yopiladi
+  const OVERLAY_SECONDS = 15;
+  const [overlayLeft, setOverlayLeft] = useState(OVERLAY_SECONDS);
+  const lastSaleId = lastSale?.id ?? null;
+  useEffect(() => {
+    if (lastSaleId == null) return;
+    let left = OVERLAY_SECONDS;
+    setOverlayLeft(left);
+    const t = setInterval(() => {
+      left -= 1;
+      setOverlayLeft(left);
+      if (left <= 0) {
+        clearInterval(t);
+        setLastSale(null);
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [lastSaleId]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // --- Kirish tekshiruvi (boshqa admin sahifalari kabi) ---
@@ -680,14 +699,17 @@ export default function PosPage() {
                   e.stopPropagation();
                   printReceipt(lastSale.receipt);
                   setLastSale({ ...lastSale, printed: true });
+                  focusScan();
+                  setTimeout(() => scanRef.current?.focus(), 600);
                 }}
                 className="h-16 px-8 rounded-2xl bg-gray-900 text-white text-xl font-bold shadow active:scale-95"
               >
                 🧾 {lastSale.printed ? "Yana chek chiqarish" : "Chek chiqarish"}
               </button>
-              <button className="h-16 px-8 rounded-2xl bg-gray-100 text-xl font-semibold">Yopish</button>
             </div>
-            <div className="mt-4 text-sm text-gray-400">Chek kerak bo&apos;lmasa — keyingi mahsulotni skanerlayvering. Chekni keyin &quot;Tarix&quot;dan ham chiqarish mumkin.</div>
+            <div className="mt-4 text-sm text-gray-400">
+              Keyingi mahsulotni skanerlasangiz — yangi savdo boshlanadi. Oyna {overlayLeft} soniyadan keyin o&apos;zi yopiladi.
+            </div>
           </div>
         </div>
       )}
