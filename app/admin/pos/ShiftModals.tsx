@@ -82,16 +82,14 @@ export function OpenShiftModal({
   );
 }
 
-// Boshqa xodimning smenasi ochiq qolgan
+// Boshqa xodimning smenasi ochiq: shu smenada ishlash (yordam berish) yoki uni yopish
 export function ForeignShiftModal({
   shift,
-  isOwner,
   onCloseIt,
   onContinue,
   onLogout,
 }: {
   shift: PosShift;
-  isOwner: boolean;
   onCloseIt: () => void;
   onContinue: () => void;
   onLogout: () => void;
@@ -99,19 +97,16 @@ export function ForeignShiftModal({
   return (
     <Backdrop>
       <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md p-6 space-y-4">
-        <h2 className="text-2xl font-black">⚠️ Smena ochiq</h2>
+        <h2 className="text-2xl font-black">🔓 {shift.staff_name} smenasi ochiq</h2>
         <p className="text-gray-600">
-          <b>{shift.staff_name}</b> ning smenasi ({dateTime(shift.opened_at)} dan) hali yopilmagan. Yangi smena ochish uchun avval shu smenani yopish kerak: kassadagi pul
-          sanaladi.
+          {dateTime(shift.opened_at)} dan beri. Shu smenada savdo qilsangiz bo&apos;ladi — cheklarga sizning ismingiz yoziladi, pul esa shu smena kassasiga hisoblanadi.
         </p>
-        <button onClick={onCloseIt} className="w-full h-14 rounded-2xl bg-gray-900 text-white text-lg font-bold">
-          🔒 {shift.staff_name} smenasini yopish
+        <button onClick={onContinue} className="w-full h-14 rounded-2xl bg-green-600 text-white text-lg font-bold">
+          ▶ Shu smenada ishlash
         </button>
-        {isOwner && (
-          <button onClick={onContinue} className="w-full h-12 rounded-xl bg-amber-50 text-amber-800 font-semibold">
-            Shu smenada davom etish (faqat ega)
-          </button>
-        )}
+        <button onClick={onCloseIt} className="w-full h-12 rounded-xl bg-gray-900 text-white font-semibold">
+          🔒 Smenani yopish (smena almashadi)
+        </button>
         <button onClick={onLogout} className="w-full h-11 rounded-xl bg-gray-100 font-semibold text-gray-600">
           Chiqish
         </button>

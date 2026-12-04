@@ -50,10 +50,13 @@ export default function PaymentModal({ total, customer, busy, onClose, onConfirm
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const inInput = (e.target as HTMLElement)?.tagName === "INPUT";
       if (e.key === "Escape") onClose();
       else if (e.key === "Enter") {
         e.preventDefault();
         confirm();
+      } else if (inInput) {
+        // summa katagiga yozilyapti — raqamlarni input o'zi qabul qiladi
       } else if (method === "cash" && /^[0-9]$/.test(e.key)) {
         setReceived((r) => Math.min(r * 10 + Number(e.key), 100_000_000));
       } else if (method === "cash" && e.key === "Backspace") {
@@ -118,10 +121,19 @@ export default function PaymentModal({ total, customer, busy, onClose, onConfirm
             {method === "cash" && (
               <>
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl border p-4">
+                  <label className="rounded-2xl border p-4 block cursor-text">
                     <div className="text-sm text-gray-500">Mijoz berdi</div>
-                    <div className="text-2xl sm:text-3xl font-bold">{won(received)}</div>
-                  </div>
+                    <div className="flex items-baseline">
+                      <span className="text-2xl sm:text-3xl font-bold">₩</span>
+                      <input
+                        value={received ? received.toLocaleString("en-US") : ""}
+                        onChange={(e) => setReceived(Math.min(Number(e.target.value.replace(/\D/g, "")) || 0, 100_000_000))}
+                        inputMode="numeric"
+                        placeholder="0"
+                        className="w-full min-w-0 bg-transparent outline-none text-2xl sm:text-3xl font-bold select-text"
+                      />
+                    </div>
+                  </label>
                   <div className={`rounded-2xl p-4 ${cashShort ? "bg-red-50" : "bg-green-50"}`}>
                     <div className="text-sm text-gray-500">{cashShort ? "Yetmayapti" : "Qaytim"}</div>
                     <div className={`text-2xl sm:text-4xl font-extrabold ${cashShort ? "text-red-600" : "text-green-700"}`}>
@@ -153,7 +165,7 @@ export default function PaymentModal({ total, customer, busy, onClose, onConfirm
                     Tozalash
                   </button>
                 </div>
-                <p className="hidden sm:block text-sm text-gray-400">Kupyura tugmasini necha marta bossangiz, shuncha qo&apos;shiladi. Klaviaturadan ham summani terish mumkin.</p>
+                <p className="hidden sm:block text-sm text-gray-400">Kupyura tugmasini necha marta bossangiz, shuncha qo&apos;shiladi. Summani klaviaturadan yoki &quot;Mijoz berdi&quot; katagini bosib yozsa ham bo&apos;ladi.</p>
               </>
             )}
 

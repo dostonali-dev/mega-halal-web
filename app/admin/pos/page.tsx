@@ -158,12 +158,30 @@ export default function PosPage() {
   const [shiftLoaded, setShiftLoaded] = useState(false);
   const [shiftClosing, setShiftClosing] = useState(false);
   const [closedShift, setClosedShift] = useState<PosShift | null>(null);
-  const [foreignOk, setForeignOk] = useState(false);
+  const [foreignOk, setForeignOkState] = useState(false);
+  // "Shu smenada ishlash" tanlovi shu brauzer oynasi yopilguncha eslab qolinadi
+  const setForeignOk = (v: boolean) => {
+    setForeignOkState(v);
+    try {
+      if (v && shift) sessionStorage.setItem("megaShiftJoin", String(shift.id));
+      if (!v) sessionStorage.removeItem("megaShiftJoin");
+    } catch {
+      /* shart emas */
+    }
+  };
   useEffect(() => {
     fetchOpenShift().then(({ shift: s, ready }) => {
       setShift(s);
       setShiftReady(ready);
       setShiftLoaded(true);
+      let joined = false;
+      try {
+        joined = !!s && sessionStorage.getItem("megaShiftJoin") === String(s.id);
+      } catch {
+        /* shart emas */
+      }
+      // Telefondan (zaxira kassa) — ochiq smenaga so'ramasdan qo'shiladi
+      if (s && (joined || window.innerWidth < 820)) setForeignOkState(true);
     });
   }, []);
   const foreignShift = !!shift && !!staff && shift.staff_id !== staff.id && !foreignOk;
@@ -872,7 +890,6 @@ export default function PosPage() {
       {foreignShift && shift && !shiftClosing && (
         <ForeignShiftModal
           shift={shift}
-          isOwner={!!staff?.is_owner}
           onCloseIt={() => setShiftClosing(true)}
           onContinue={() => {
             setForeignOk(true);
