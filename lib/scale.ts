@@ -21,8 +21,12 @@ export type ScaleParse = { plu: number; price: number | null; weight: number | n
 //   I — mahsulot raqami (PLU), P — narx (won), W — og'irlik (gramm), C yoki X — tekshiruv/e'tiborsiz
 // Bir nechta format vergul bilan; oldiga "tarozi=" yozilsa, shu tarozi ro'yxatidan qidiriladi:
 //   "sabzavot=22IIIIIPPPPPC, gosht=23IIIIIPPPPPC"
+// Mega supermarket tarozilari (kassa, go'sht, sabzavot) yorlig'idagi format:
+//   2 + PLU (5 raqam) + narx (6 raqam) + tekshiruv = 13 raqam, masalan 2 02002 013700 3
+export const DEFAULT_SCALE_FORMAT = "2IIIIIPPPPPPC";
+
 export function parseFormats(text: string | null | undefined) {
-  return String(text || "")
+  return String((text || "").trim() || DEFAULT_SCALE_FORMAT)
     .split(/[,;\n]+/)
     .map((s) => s.trim())
     .filter(Boolean)

@@ -302,11 +302,11 @@ export default function ScalePage() {
           <div className="font-bold">🏷 Yorliqdagi shtrix-kod formati</div>
           <p className="text-sm text-gray-500">
             Tarozi yorlig&apos;idagi shtrix-kod ichida mahsulot raqami va narx bor. Har bir raqam o&apos;rniga harf: <b>I</b> — PLU, <b>P</b> — narx, <b>W</b> — og&apos;irlik (g),{" "}
-            <b>C</b> — tekshiruv raqami, aniq raqam (masalan <b>2</b>) — prefiks. Masalan: <code className="bg-gray-100 px-1 rounded">2IIIIIIPPPPPC</code>. Tarozilar har
+            <b>C</b> — tekshiruv raqami, aniq raqam (masalan <b>2</b>) — prefiks. Bo&apos;sh qolsa, bizning tarozilardagi standart format ishlatiladi: <code className="bg-gray-100 px-1 rounded">2IIIIIPPPPPPC</code>. Tarozilar har
             xil bo&apos;lsa, vergul bilan: <code className="bg-gray-100 px-1 rounded">sabzavot=22IIIIIPPPPPC, gosht=23IIIIIPPPPPC</code>
           </p>
           <div className="flex gap-2 flex-wrap">
-            <input value={formats} onChange={(e) => setFormats(e.target.value)} placeholder="hali sozlanmagan" className="h-11 flex-1 min-w-[240px] border-2 rounded-xl px-3 font-mono select-text" />
+            <input value={formats} onChange={(e) => setFormats(e.target.value)} placeholder="standart: 2IIIIIPPPPPPC" className="h-11 flex-1 min-w-[240px] border-2 rounded-xl px-3 font-mono select-text" />
             <button onClick={saveFormats} disabled={formats === savedFormats || !ready} className="h-11 px-5 rounded-xl bg-green-600 disabled:bg-gray-300 text-white font-semibold">
               Saqlash
             </button>
