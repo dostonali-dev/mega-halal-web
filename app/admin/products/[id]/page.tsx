@@ -23,6 +23,8 @@ type Product = {
   product_code?: string | null;
   manufacturer?: string | null;
   cost_price?: number | null;
+  store_price?: number | null;
+  online_price_custom?: boolean | null;
   keywords?: string | null;
   parent_product_id?: number | null;
   variant_name?: string | null;
@@ -60,6 +62,8 @@ export default function AdminEditProductPage() {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [costPrice, setCostPrice] = useState("");
+  const [onlineSeparate, setOnlineSeparate] = useState(false);
+  const [onlinePrice, setOnlinePrice] = useState("");
   const [marginPercent, setMarginPercent] = useState("");
   const [weightUnit, setWeightUnit] = useState("");
   const [manufacturer, setManufacturer] = useState("");
@@ -105,9 +109,13 @@ export default function AdminEditProductPage() {
       }
       const p = product as Product;
       setName(p.name);
-      setPrice(String(p.price));
+      // "price" — sayt/ilova narxi, "store_price" — magazin (kassa) narxi
+      const storeP = p.store_price != null ? Number(p.store_price) : Number(p.price);
+      setPrice(String(storeP));
+      setOnlinePrice(String(p.price));
+      setOnlineSeparate(!!p.online_price_custom && Number(p.price) !== storeP);
       setCostPrice(p.cost_price != null ? String(p.cost_price) : "");
-      setMarginPercent(calcMarginPercent(p.cost_price != null ? String(p.cost_price) : "", String(p.price)));
+      setMarginPercent(calcMarginPercent(p.cost_price != null ? String(p.cost_price) : "", String(storeP)));
       setWeightUnit([p.gram != null ? String(p.gram) : null, p.weight_unit || null].filter(Boolean).join(" "));
       setManufacturer(p.manufacturer || "");
       setExpiryDate(p.expiry_date || "");
@@ -162,7 +170,11 @@ export default function AdminEditProductPage() {
         imageUrl = urlData.publicUrl;
       }
       const payload = {
-        name, price: Number(price), cost_price: costPrice ? Number(costPrice) : null, gram: null, weight_unit: weightUnit.trim() || null, manufacturer: manufacturer.trim() || null, expiry_date: expiryDate || null, category, image: imageUrl || null,
+        name,
+        store_price: Number(price),
+        price: onlineSeparate && Number(onlinePrice) > 0 ? Number(onlinePrice) : Number(price),
+        online_price_custom: onlineSeparate && Number(onlinePrice) > 0 && Number(onlinePrice) !== Number(price),
+        cost_price: costPrice ? Number(costPrice) : null, gram: null, weight_unit: weightUnit.trim() || null, manufacturer: manufacturer.trim() || null, expiry_date: expiryDate || null, category, image: imageUrl || null,
         description: description || null, keywords: keywords.trim() || null, supplier: supplier || null,
         // Bo'sh qoldirilsa -> null (soni kuzatilmayapti, cheklovsiz sotiladi).
         // Aniq son (0 ham) kiritilsa -> shu son qat'iy chegara bo'ladi.
@@ -242,7 +254,7 @@ export default function AdminEditProductPage() {
 
         <div className="flex gap-2">
           <div className="flex-1">
-            <label className="text-xs font-bold text-gray-500 px-1 mb-1 block">Narxi</label>
+            <label className="text-xs font-bold text-gray-500 px-1 mb-1 block">Magazin narxi</label>
             <div className="relative">
               <input type="number" value={price} onChange={(e) => handlePriceChange(e.target.value)} className="w-full border p-3 pr-8 rounded-xl bg-white text-black" />
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 font-bold pointer-events-none text-sm">₩</span>
@@ -259,6 +271,36 @@ export default function AdminEditProductPage() {
               className="w-full border p-3 rounded-xl bg-white text-black"
             />
           </div>
+        </div>
+
+        {/* Onlayn narx: odatda magazin narxi bilan bir xil, kerak bo'lsa alohida */}
+        <div className="border rounded-xl p-3">
+          <label className="flex items-center gap-2 text-sm font-bold text-gray-500 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={onlineSeparate}
+              onChange={(e) => {
+                setOnlineSeparate(e.target.checked);
+                if (e.target.checked && !onlinePrice) setOnlinePrice(price);
+              }}
+              className="w-5 h-5"
+            />
+            Onlayn (sayt va ilova) narxi boshqacha
+          </label>
+          {onlineSeparate ? (
+            <div className="relative mt-2">
+              <input
+                type="number"
+                value={onlinePrice}
+                onChange={(e) => setOnlinePrice(e.target.value)}
+                placeholder="Onlayn narxi"
+                className="w-full border p-3 pr-8 rounded-xl bg-white text-black"
+              />
+              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 font-bold pointer-events-none text-sm">₩</span>
+            </div>
+          ) : (
+            <p className="text-xs text-gray-400 mt-1 px-1">Saytda ham magazin narxi turadi{price ? ` (${Number(price).toLocaleString()}₩)` : ""}.</p>
+          )}
         </div>
 
         <div>

@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { formatSeoulDateTime } from "@/lib/dateUtils";
+import { DebtModal } from "@/app/admin/pos/CustomerModals";
+import type { PosCustomer } from "@/lib/pos";
 
 type Profile = {
   id: string;
@@ -16,6 +18,8 @@ type Profile = {
   avatar_url?: string | null;
   created_at?: string;
   bonus_balance?: number | null;
+  debt_balance?: number | null;
+  discount_percent?: number | null;
 };
 
 type Order = {
@@ -53,7 +57,8 @@ export default function CustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
   const [nameQuery, setNameQuery] = useState("");
-  const [sortMode, setSortMode] = useState<"new" | "orders" | "name">("new");
+  const [sortMode, setSortMode] = useState<"new" | "orders" | "name" | "debt">("new");
+  const [debtCustomer, setDebtCustomer] = useState<Customer | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [resettingId, setResettingId] = useState<string | null>(null);
   const [newPasswords, setNewPasswords] = useState<Record<string, string>>({});
@@ -144,18 +149,36 @@ export default function CustomersPage() {
   // Mijozga qo'lda bonus taqdim qilish (masalan telefon orqali murojaat
   // qilganda yoki boshqa sabab bilan) - kiritilgan miqdor mavjud balansga
   // qo'shiladi (o'rniga qo'yilmaydi).
-  const handleGrantBonus = async (c: Customer) => {
+  // mode: "add" — qo'shish, "sub" — ayirish, "all" — hammasini olib qo'yish (0 ga tushirish)
+  const handleGrantBonus = async (c: Customer, mode: "add" | "sub" | "all" = "add") => {
     const raw = bonusInputs[c.id];
-    const amount = Number(raw);
+    const balance = Number(c.bonus_balance) || 0;
     const comment = (bonusComments[c.id] || "").trim();
-    if (!raw || !amount || amount <= 0) {
+    let amount = mode === "all" ? balance : Number(raw);
+    if (mode !== "all" && (!raw || !amount || amount <= 0)) {
       alert("Bonus miqdorini to'g'ri kiriting.");
       return;
     }
-    const confirmText = comment
-      ? `${c.name} (${c.phone})ga ${amount.toLocaleString()}₩ bonus berilsinmi?\n\nIzoh: ${comment}`
-      : `${c.name} (${c.phone})ga ${amount.toLocaleString()}₩ bonus berilsinmi?`;
-    if (!confirm(confirmText)) return;
+    if (mode !== "add") {
+      if (balance <= 0) {
+        alert("Mijozda bonus yo'q.");
+        return;
+      }
+      if (!comment) {
+        alert("Bonus ayirilganda sababini izohga yozing (masalan: xato berilgan).");
+        return;
+      }
+      amount = Math.min(amount, balance);
+    }
+    const head = `${c.name} (${c.phone})`;
+    const confirmText =
+      mode === "add"
+        ? `${head}ga ${amount.toLocaleString()}₩ bonus berilsinmi?`
+        : mode === "all"
+          ? `${head}ning barcha bonusi (${amount.toLocaleString()}₩) olib qo'yilsinmi? Balans 0 bo'ladi.`
+          : `${head}ning bonusidan ${amount.toLocaleString()}₩ ayirilsinmi? Qoladi: ${(balance - amount).toLocaleString()}₩`;
+    if (!confirm(comment ? `${confirmText}\n\nIzoh: ${comment}` : confirmText)) return;
+    const delta = mode === "add" ? amount : -amount;
     setGrantingId(c.id);
     try {
       // Atomik RPC orqali qo'shamiz (joriy balansni o'qib, ustiga qo'shib,
@@ -164,7 +187,7 @@ export default function CustomersPage() {
       // bilan ustidan yozib yuborish xavfi bo'lmaydi.
       const { data: newBalance, error } = await supabase.rpc("increment_bonus_balance", {
         p_user_id: c.id,
-        p_delta: amount,
+        p_delta: delta,
       });
       if (error) {
         alert("Xatolik: " + error.message);
@@ -175,7 +198,7 @@ export default function CustomersPage() {
       // izoh) - "Berilgan bonuslar tarixi" shu yozuvlar asosida chiqadi.
       const { data: grantRow, error: grantError } = await supabase
         .from("bonus_grants")
-        .insert({ user_id: c.id, amount, comment: comment || null })
+        .insert({ user_id: c.id, amount: delta, comment: comment || null })
         .select()
         .single();
       if (grantError) {
@@ -190,7 +213,7 @@ export default function CustomersPage() {
           x.id === c.id
             ? {
                 ...x,
-                bonus_balance: newBalance ?? (x.bonus_balance || 0) + amount,
+                bonus_balance: newBalance ?? Math.max((x.bonus_balance || 0) + delta, 0),
                 bonusGrants: grantRow ? [grantRow as BonusGrant, ...x.bonusGrants] : x.bonusGrants,
               }
             : x
@@ -212,8 +235,11 @@ export default function CustomersPage() {
       const q = nameQuery.trim().toLowerCase();
       list = list.filter((c) => (c.name || "").toLowerCase().includes(q));
     }
+    if (sortMode === "debt") list = list.filter((c) => Number(c.debt_balance) > 0);
     const sorted = [...list];
-    if (sortMode === "orders") {
+    if (sortMode === "debt") {
+      sorted.sort((a, b) => Number(b.debt_balance) - Number(a.debt_balance));
+    } else if (sortMode === "orders") {
       sorted.sort((a, b) => b.orders.length - a.orders.length);
     } else if (sortMode === "name") {
       sorted.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
@@ -261,7 +287,18 @@ export default function CustomersPage() {
           >
             🔤 Ism bo'yicha (A-Z)
           </button>
+          <button
+            onClick={() => setSortMode("debt")}
+            className={`flex-1 py-2 rounded-lg text-xs font-bold border ${sortMode === "debt" ? "bg-red-600 text-white border-red-600" : "bg-white text-gray-500"}`}
+          >
+            📒 Qarzdorlar ({customers.filter((c) => Number(c.debt_balance) > 0).length})
+          </button>
         </div>
+        {sortMode === "debt" && (
+          <p className="text-sm text-red-700 font-semibold">
+            Jami qarz: {customers.reduce((s, c) => s + Math.max(Number(c.debt_balance) || 0, 0), 0).toLocaleString()}₩
+          </p>
+        )}
       </div>
 
       {loading && <p className="text-gray-400">Yuklanmoqda...</p>}
@@ -295,6 +332,9 @@ export default function CustomersPage() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3 flex-shrink-0">
+                  {Number(c.debt_balance) > 0 && (
+                    <span className="text-xs font-bold px-2 py-1 rounded-full" style={{ backgroundColor: "#dc2626", color: "#ffffff" }}>qarz {Number(c.debt_balance).toLocaleString()}₩</span>
+                  )}
                   <span className="text-xs font-bold px-2 py-1 rounded-full bg-green-100 text-green-700">
                     {c.orders.length} buyurtma
                   </span>
@@ -352,6 +392,23 @@ export default function CustomersPage() {
                     )}
                   </div>
 
+                  <div
+                    className="mt-3 rounded-xl p-3 border flex items-center justify-between gap-3"
+                    style={{ backgroundColor: "#ffffff", borderColor: Number(c.debt_balance) > 0 ? "#fca5a5" : "#e5e7eb" }}
+                  >
+                    <div>
+                      <p className="text-xs" style={{ color: "#6b7280" }}>
+                        📒 Kassadagi qarz
+                      </p>
+                      <p className="font-bold text-lg" style={{ color: Number(c.debt_balance) > 0 ? "#dc2626" : "#6b7280" }}>
+                        {(Number(c.debt_balance) || 0).toLocaleString()}₩
+                      </p>
+                    </div>
+                    <button onClick={() => setDebtCustomer(c)} className="bg-red-600 hover:bg-red-700 text-white text-sm font-bold px-4 py-2 rounded-xl whitespace-nowrap">
+                      {Number(c.debt_balance) > 0 ? "Qarzni to'lash / tarix" : "Qarz tarixi"}
+                    </button>
+                  </div>
+
                   <div className="mt-3 bg-green-50 border border-green-200 rounded-xl p-3">
                     <p className="text-xs text-gray-500 mb-2">
                       🎁 Mijozga bonus taqdim qilish. Mavjud bonus:{" "}
@@ -374,25 +431,45 @@ export default function CustomersPage() {
                         disabled={grantingId === c.id}
                         className="bg-green-600 hover:bg-green-700 disabled:opacity-60 text-white text-sm font-bold px-4 py-2 rounded-xl whitespace-nowrap"
                       >
-                        {grantingId === c.id ? "..." : "🎁 Bonus berish"}
+                        {grantingId === c.id ? "..." : "🎁 Berish"}
+                      </button>
+                      <button
+                        onClick={() => handleGrantBonus(c, "sub")}
+                        disabled={grantingId === c.id}
+                        className="bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-sm font-bold px-4 py-2 rounded-xl whitespace-nowrap"
+                      >
+                        ➖ Ayirish
                       </button>
                     </div>
                     <input
                       type="text"
-                      placeholder="Izoh (ixtiyoriy) — masalan: telefon orqali murojaat"
+                      placeholder="Izoh — berishda ixtiyoriy, ayirishda sababi shart"
                       value={bonusComments[c.id] || ""}
                       onChange={(e) => setBonusComments((prev) => ({ ...prev, [c.id]: e.target.value }))}
                       className="w-full border rounded-xl p-2 text-black bg-white text-sm"
                     />
 
+                    {Number(c.bonus_balance) > 0 && (
+                      <button
+                        onClick={() => handleGrantBonus(c, "all")}
+                        disabled={grantingId === c.id}
+                        className="mt-2 text-xs font-bold text-red-600 underline disabled:opacity-60"
+                      >
+                        Barcha bonusni olib qo&apos;yish ({(c.bonus_balance || 0).toLocaleString()}₩ → 0)
+                      </button>
+                    )}
+
                     {c.bonusGrants.length > 0 && (
                       <div className="mt-3">
-                        <p className="text-xs font-bold text-gray-500 mb-1">📜 Berilgan bonuslar tarixi:</p>
+                        <p className="text-xs font-bold text-gray-500 mb-1">📜 Bonus o&apos;zgarishlari tarixi:</p>
                         <div className="space-y-1">
                           {c.bonusGrants.map((g) => (
                             <div key={g.id} className="flex justify-between items-start gap-2 bg-white border border-green-100 rounded-lg px-2 py-1.5 text-xs">
                               <div className="min-w-0">
-                                <span className="font-bold text-green-700">+{g.amount.toLocaleString()}₩</span>
+                                <span className={`font-bold ${g.amount < 0 ? "text-red-600" : "text-green-700"}`}>
+                                  {g.amount < 0 ? "−" : "+"}
+                                  {Math.abs(g.amount).toLocaleString()}₩
+                                </span>
                                 {g.comment && <span className="text-gray-500"> — {g.comment}</span>}
                               </div>
                               <span className="text-gray-400 whitespace-nowrap flex-shrink-0">{formatSeoulDateTime(g.created_at)}</span>
@@ -431,6 +508,18 @@ export default function CustomersPage() {
           );
         })}
       </div>
+      {debtCustomer && (
+        <div className="pos-shell">
+          <DebtModal
+            customer={debtCustomer as unknown as PosCustomer}
+            onClose={() => setDebtCustomer(null)}
+            onChanged={(d) => {
+              setCustomers((prev) => prev.map((x) => (x.id === debtCustomer.id ? { ...x, debt_balance: d } : x)));
+              setDebtCustomer((prev) => (prev ? { ...prev, debt_balance: d } : prev));
+            }}
+          />
+        </div>
+      )}
     </main>
   );
 }
