@@ -19,6 +19,7 @@ type Preview = {
   added: ImportedRow[];
   changed: { row: ImportedRow; old: ScaleItem }[];
   removed: ScaleItem[];
+  dups: string[];
 };
 
 // Tarozi (CAS CL5500) mahsulotlari: PLU ro'yxati, CL-Works Excel'dan yuklash va qaytarish, shtrix-kod formati
@@ -75,17 +76,25 @@ export default function ScalePage() {
   const pickFile = async (f: File | undefined) => {
     if (!f) return;
     try {
-      const rows = await readClworksFile(f);
+      const all = await readClworksFile(f);
+      // Faylda bir xil PLU ikki marta bo'lsa — oxirgisi olinadi
+      const byPlu = new Map<number, ImportedRow>();
+      const dups: string[] = [];
+      all.forEach((r) => {
+        if (byPlu.has(r.plu)) dups.push(`${r.plu} ${r.name}`);
+        byPlu.set(r.plu, r);
+      });
+      const rows = [...byPlu.values()];
       if (!rows.length) return alert("Faylda tarozi mahsulotlari topilmadi. CL-Works'dan chiqarilgan PLU faylini tanlang.");
       const guess = SCALE_HINTS.find(([re]) => re.test(f.name))?.[1] || current || "kassa";
-      setPreview(buildPreview(guess, f.name, rows));
+      setPreview(buildPreview(guess, f.name, rows, dups));
     } catch (e) {
       alert("Faylni o'qib bo'lmadi: " + (e as Error).message);
     }
     if (fileRef.current) fileRef.current.value = "";
   };
 
-  const buildPreview = (scale: string, fileName: string, rows: ImportedRow[]): Preview => {
+  const buildPreview = (scale: string, fileName: string, rows: ImportedRow[], dups: string[] = []): Preview => {
     const mine = new Map(items.filter((i) => i.scale === scale).map((i) => [i.plu, i]));
     const inFile = new Set(rows.map((r) => r.plu));
     const added: ImportedRow[] = [];
@@ -96,7 +105,7 @@ export default function ScalePage() {
       else if (old.name !== r.name || Number(old.price) !== r.price || (old.origin || null) !== r.origin || !old.is_active) changed.push({ row: r, old });
     });
     const removed = [...mine.values()].filter((i) => i.is_active && !inFile.has(i.plu));
-    return { scale, fileName, rows, added, changed, removed };
+    return { scale, fileName, rows, added, changed, removed, dups };
   };
 
   const applyImport = async () => {
@@ -325,7 +334,7 @@ export default function ScalePage() {
                   {[...new Set(["kassa", "sabzavot", "gosht", ...scales])].map((s) => (
                     <button
                       key={s}
-                      onClick={() => setPreview(buildPreview(s, preview.fileName, preview.rows))}
+                      onClick={() => setPreview(buildPreview(s, preview.fileName, preview.rows, preview.dups))}
                       className={`h-10 px-4 rounded-xl font-semibold ${preview.scale === s ? "bg-gray-900 text-white" : "bg-gray-100"}`}
                     >
                       {s}
@@ -333,7 +342,7 @@ export default function ScalePage() {
                   ))}
                   <input
                     placeholder="boshqa nom"
-                    onBlur={(e) => e.target.value.trim() && setPreview(buildPreview(e.target.value.trim().toLowerCase(), preview.fileName, preview.rows))}
+                    onBlur={(e) => e.target.value.trim() && setPreview(buildPreview(e.target.value.trim().toLowerCase(), preview.fileName, preview.rows, preview.dups))}
                     className="h-10 w-32 border-2 rounded-xl px-2 select-text"
                   />
                 </div>
@@ -352,6 +361,11 @@ export default function ScalePage() {
                   <div className="text-xs text-gray-500">fayldan chiqqan</div>
                 </div>
               </div>
+              {preview.dups.length > 0 && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
+                  Faylda bir xil raqam ikki marta yozilgan: <b>{preview.dups.join(", ")}</b>. Bittasi olindi. Tarozida ham shu raqamni tekshirib qo&apos;ying.
+                </div>
+              )}
               {preview.changed.length > 0 && (
                 <div>
                   <div className="font-semibold text-sm mb-1">O&apos;zgarganlar</div>
