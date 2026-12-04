@@ -119,10 +119,3 @@ export function newTab(number: number): CartTab {
   return { id: Math.random().toString(36).slice(2), number, lines: [], customer: null, createdAt: Date.now() };
 }
 
-// CAS CL5500 tarozisi chiqaradigan narxli shtrix-kod. Formati tarozidagi
-// sozlamaga bog'liq - yorliq namunasini ko'rgach shu yerda aniq sozlanadi.
-// Hozircha null qaytaradi (oddiy shtrix-kod sifatida qidiriladi).
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function parseScaleBarcode(_code: string): { plu: string; price: number } | null {
-  return null;
-}

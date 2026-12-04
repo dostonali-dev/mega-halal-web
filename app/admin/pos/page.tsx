@@ -17,7 +17,6 @@ import {
   maskPhone,
   newTab,
   num,
-  parseScaleBarcode,
   productPrice,
   won,
 } from "@/lib/pos";
@@ -26,6 +25,7 @@ import { ReceiptData, desktopBridge, printReceipt } from "@/lib/posReceipt";
 import PosCameraScanner from "@/components/PosCameraScanner";
 import { useStaff } from "@/components/StaffGate";
 import { PosShift, fetchOpenShift, printHtml80, shiftReceiptHtml } from "@/lib/posShift";
+import { ScaleItem, fetchScaleData, findScaleItem, parseFormats, parseScaleCode } from "@/lib/scale";
 import { CloseShiftModal, ForeignShiftModal, OpenShiftModal, ShiftClosedModal } from "./ShiftModals";
 import PaymentModal, { PaymentResult } from "./PaymentModal";
 import FreeItemModal from "./FreeItemModal";
@@ -211,6 +211,10 @@ export default function PosPage() {
     setTimeout(() => scanRef.current?.focus(), 0);
   }, []);
 
+  // Tarozi (CL5500) ro'yxati va yorliq formati
+  const [scaleItems, setScaleItems] = useState<ScaleItem[]>([]);
+  const [scaleFormats, setScaleFormats] = useState("");
+
   // --- Ma'lumotlarni yuklash ---
   const loadData = useCallback(async () => {
     try {
@@ -225,6 +229,10 @@ export default function PosPage() {
         supabase.from("pos_settings").select("store_name").eq("id", 1).maybeSingle(),
       ]);
       if (settingsRes.data?.store_name) setStoreName(settingsRes.data.store_name);
+      fetchScaleData().then((d) => {
+        setScaleItems(d.items);
+        setScaleFormats(d.formats);
+      });
       setProducts(prods);
       setCustomers(custs);
       setTodayCount(countRes.count || 0);
@@ -420,13 +428,31 @@ export default function PosPage() {
       addProduct(p);
       return { ok: true, label: `${p.name} — ${won(productPrice(p))}` };
     }
-    const scale = parseScaleBarcode(code);
-    if (scale) {
-      const sp = barcodeMap.get(scale.plu);
-      if (sp) {
-        addProduct(sp, 1, scale.price);
-        return { ok: true, label: `${sp.name} — ${won(scale.price)}` };
+    // Tarozi yorlig'i: shtrix-kod ichidan PLU va narx olinadi
+    const sc = parseScaleCode(code, parseFormats(scaleFormats));
+    if (sc && sc.price != null) {
+      const it = findScaleItem(scaleItems, sc);
+      const linked = it?.product_id != null ? products.find((x) => x.id === it.product_id) : undefined;
+      if (linked) {
+        addProduct(linked, 1, sc.price);
+        return { ok: true, label: `⚖ ${linked.name} — ${won(sc.price)}` };
       }
+      const name = it ? it.name : `Tarozi PLU ${sc.plu}`;
+      const line: CartLine = {
+        key: Math.random().toString(36).slice(2),
+        productId: null,
+        name,
+        barcode: code,
+        unitPrice: sc.price,
+        qty: 1,
+        discountWon: 0,
+        discountPct: 0,
+      };
+      updateActive((t) => ({ ...t, lines: [...t.lines, line] }));
+      setTimeout(() => setSelectedKey(line.key), 0);
+      setLastSale(null);
+      beep(true);
+      return { ok: true, label: `⚖ ${name} — ${won(sc.price)}` };
     }
     beep(false);
     return { ok: false, label: `Shtrix-kod topilmadi: ${code}` };
