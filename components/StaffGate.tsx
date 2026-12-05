@@ -124,6 +124,10 @@ export default function StaffGate({ children }: { children: React.ReactNode }) {
 
   const can = useCallback((perm: string) => hasPerm(staff, perm), [staff]);
 
+  // Mijozga qaragan ekran login so'ramaydi: smena almashib kassir tizimdan
+  // chiqqanda ham ikkinchi monitorda login oynasi emas, reklama turaveradi
+  if (pathname?.startsWith("/admin/pos/ekran")) return <>{children}</>;
+
   if (status === "loading") {
     return <div className="min-h-screen flex items-center justify-center text-gray-500">Yuklanmoqda...</div>;
   }
