@@ -24,6 +24,7 @@ import { DISPLAY_CHANNEL, DisplayMessage } from "@/lib/posDisplay";
 import { ReceiptData, desktopBridge, printReceipt } from "@/lib/posReceipt";
 import PosCameraScanner from "@/components/PosCameraScanner";
 import { useStaff } from "@/components/StaffGate";
+import { desktopStartPage } from "@/components/DesktopStartChoice";
 import { PosShift, fetchOpenShift, printHtml80, shiftReceiptHtml } from "@/lib/posShift";
 import { ScaleItem, fetchScaleData, findScaleItem, parseFormats, parseScaleCode } from "@/lib/scale";
 import { CloseShiftModal, ForeignShiftModal, OpenShiftModal, ShiftClosedModal } from "./ShiftModals";
@@ -151,6 +152,18 @@ export default function PosPage() {
     return () => clearInterval(t);
   }, [lastSaleId]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Desktop dasturda bu kompyuter uchun "Admin menyu ochilsin" tanlangan bo'lsa —
+  // dastur ochilgandagi birinchi sahifa kassa emas, admin menyu bo'ladi
+  useEffect(() => {
+    try {
+      const first = !sessionStorage.getItem("megaStartDone");
+      sessionStorage.setItem("megaStartDone", "1");
+      if (first && (window as unknown as { megaDesktop?: unknown }).megaDesktop && desktopStartPage() === "admin") router.replace("/admin");
+    } catch {
+      /* shart emas */
+    }
+  }, [router]);
 
   // --- Smena (교대) ---
   const [shift, setShift] = useState<PosShift | null>(null);
