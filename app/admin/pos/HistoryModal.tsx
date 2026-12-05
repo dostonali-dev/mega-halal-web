@@ -19,6 +19,9 @@ type Sale = {
   payment_method: PaymentMethod;
   cash_received: number | null;
   change_amount: number | null;
+  paid_cash?: number | null;
+  paid_card?: number | null;
+  paid_transfer?: number | null;
   bonus_earned: number;
   status: string;
   created_at: string;
@@ -112,8 +115,13 @@ export default function HistoryModal({
 
   const valid = filtered.filter((s) => s.status !== "cancelled");
   const sum = valid.reduce((a, s) => a + Number(s.total), 0);
+  // Aralash to'lovli cheklar naqd/karta/o'tkazma qismlariga bo'lib qo'shiladi
   const byMethod = valid.reduce<Record<string, number>>((acc, s) => {
-    acc[s.payment_method] = (acc[s.payment_method] || 0) + Number(s.total);
+    if (s.payment_method === "mixed") {
+      acc.cash = (acc.cash || 0) + Number(s.paid_cash || 0);
+      acc.card = (acc.card || 0) + Number(s.paid_card || 0);
+      acc.transfer = (acc.transfer || 0) + Number(s.paid_transfer || 0);
+    } else acc[s.payment_method] = (acc[s.payment_method] || 0) + Number(s.total);
     return acc;
   }, {});
   const cancelledCount = filtered.length - valid.length;
@@ -133,6 +141,14 @@ export default function HistoryModal({
       method: PAYMENT_LABELS[s.payment_method],
       cashReceived: s.cash_received,
       change: s.change_amount,
+      parts:
+        s.payment_method === "mixed"
+          ? [
+              { label: "Naqd", amount: Number(s.paid_cash || 0) },
+              { label: "Karta", amount: Number(s.paid_card || 0) },
+              { label: "O'tkazma", amount: Number(s.paid_transfer || 0) },
+            ].filter((p) => p.amount > 0)
+          : undefined,
       customerName: s.customer_name,
       bonusEarned: Number(s.bonus_earned),
       cancelled: s.status === "cancelled",
@@ -204,7 +220,7 @@ export default function HistoryModal({
               <div className="text-xs text-gray-500">Jami ({valid.length} chek)</div>
               <div className="text-lg font-bold text-blue-700">{won(sum)}</div>
             </div>
-            {(Object.keys(PAYMENT_LABELS) as PaymentMethod[]).map((m) => (
+            {(["cash", "card", "transfer", "debt"] as PaymentMethod[]).map((m) => (
               <div key={m} className="rounded-2xl bg-gray-50 p-3">
                 <div className="text-xs text-gray-500">{PAYMENT_LABELS[m]}</div>
                 <div className="font-semibold">{won(byMethod[m] || 0)}</div>

@@ -17,6 +17,7 @@ export type ReceiptData = {
   method: string;
   cashReceived: number | null;
   change: number | null;
+  parts?: { label: string; amount: number }[]; // aralash to'lov qismlari
   customerName: string | null;
   bonusEarned: number;
   cancelled?: boolean;
@@ -66,6 +67,7 @@ ${d.bonusUsed > 0 ? row("Bonus bilan to'landi", "-" + n(d.bonusUsed)) : ""}
 ${row("TO'LOV · 합계", "₩" + n(d.total), "total")}
 <div class="line"></div>
 ${row("To'lov usuli", esc(d.method))}
+${(d.parts || []).map((p) => row("&nbsp;&nbsp;" + esc(p.label), n(p.amount))).join("")}
 ${d.cashReceived != null ? row("Berildi", n(d.cashReceived)) : ""}
 ${d.change != null && d.change > 0 ? row("Qaytim", n(d.change), "big") : ""}
 ${d.bonusEarned > 0 ? row("Yozilgan bonus", "+" + n(d.bonusEarned)) : ""}

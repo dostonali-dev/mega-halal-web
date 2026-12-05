@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PAYMENT_LABELS, PaymentMethod, PosCustomer, num, won } from "@/lib/pos";
+import { PAYMENT_LABELS, PaidParts, PaymentMethod, PosCustomer, num, won } from "@/lib/pos";
 
 const BILLS = [1000, 5000, 10000, 50000];
 const COINS = [100, 500];
@@ -12,6 +12,7 @@ export type PaymentResult = {
   change: number | null;
   bonusUsed: number;
   total: number;
+  paid: PaidParts | null; // aralash to'lovda qismlar
 };
 
 type Props = {
@@ -22,11 +23,14 @@ type Props = {
   onConfirm: (r: PaymentResult) => void;
 };
 
-const METHOD_ICONS: Record<PaymentMethod, string> = { cash: "💵", transfer: "🏦", card: "💳", debt: "📒" };
+const METHOD_ICONS: Record<PaymentMethod, string> = { cash: "💵", transfer: "🏦", card: "💳", debt: "📒", mixed: "➗" };
 
 export default function PaymentModal({ total, customer, busy, onClose, onConfirm }: Props) {
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [received, setReceived] = useState(0);
+  // Aralash: naqd qismi + qolgani karta yoki o'tkazma
+  const [cashPart, setCashPart] = useState(0);
+  const [restMethod, setRestMethod] = useState<"card" | "transfer">("card");
   const [useBonus, setUseBonus] = useState(false);
 
   const bonusAvailable = Math.floor(Number(customer?.bonus_balance) || 0);
@@ -35,16 +39,30 @@ export default function PaymentModal({ total, customer, busy, onClose, onConfirm
   const change = received - due;
   const debtBlocked = method === "debt" && !customer;
   const cashShort = method === "cash" && received < due;
-  const canConfirm = !busy && !debtBlocked && !cashShort && due >= 0;
+  const rest = due - cashPart;
+  const mixedBad = method === "mixed" && (cashPart <= 0 || rest <= 0);
+  const canConfirm = !busy && !debtBlocked && !cashShort && !mixedBad && due >= 0;
 
   const confirm = () => {
     if (!canConfirm) return;
+    if (method === "mixed") {
+      onConfirm({
+        method,
+        cashReceived: cashPart,
+        change: 0,
+        bonusUsed,
+        total: due,
+        paid: { cash: cashPart, card: restMethod === "card" ? rest : 0, transfer: restMethod === "transfer" ? rest : 0 },
+      });
+      return;
+    }
     onConfirm({
       method,
       cashReceived: method === "cash" ? received : null,
       change: method === "cash" ? change : null,
       bonusUsed,
       total: due,
+      paid: null,
     });
   };
 
@@ -61,6 +79,10 @@ export default function PaymentModal({ total, customer, busy, onClose, onConfirm
         setReceived((r) => Math.min(r * 10 + Number(e.key), 100_000_000));
       } else if (method === "cash" && e.key === "Backspace") {
         setReceived((r) => Math.floor(r / 10));
+      } else if (method === "mixed" && /^[0-9]$/.test(e.key)) {
+        setCashPart((r) => Math.min(r * 10 + Number(e.key), 100_000_000));
+      } else if (method === "mixed" && e.key === "Backspace") {
+        setCashPart((r) => Math.floor(r / 10));
       }
     };
     window.addEventListener("keydown", onKey);
@@ -165,7 +187,83 @@ export default function PaymentModal({ total, customer, busy, onClose, onConfirm
                     Tozalash
                   </button>
                 </div>
+                {cashShort && received > 0 && (
+                  <button
+                    onClick={() => {
+                      setCashPart(received);
+                      setMethod("mixed");
+                    }}
+                    className="w-full h-14 rounded-2xl border-2 border-blue-300 bg-blue-50 text-blue-800 text-lg font-bold"
+                  >
+                    ➗ Qolgan {won(due - received)} ni karta / o&apos;tkazma bilan
+                  </button>
+                )}
                 <p className="hidden sm:block text-sm text-gray-400">Kupyura tugmasini necha marta bossangiz, shuncha qo&apos;shiladi. Summani klaviaturadan yoki &quot;Mijoz berdi&quot; katagini bosib yozsa ham bo&apos;ladi.</p>
+              </>
+            )}
+
+            {method === "mixed" && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="rounded-2xl border p-4 block cursor-text">
+                    <div className="text-sm text-gray-500">💵 Naqd qismi</div>
+                    <div className="flex items-baseline">
+                      <span className="text-2xl sm:text-3xl font-bold">₩</span>
+                      <input
+                        autoFocus
+                        value={cashPart ? cashPart.toLocaleString("en-US") : ""}
+                        onChange={(e) => setCashPart(Math.min(Number(e.target.value.replace(/\D/g, "")) || 0, 100_000_000))}
+                        inputMode="numeric"
+                        placeholder="0"
+                        className="w-full min-w-0 bg-transparent outline-none text-2xl sm:text-3xl font-bold select-text"
+                      />
+                    </div>
+                  </label>
+                  <div className={`rounded-2xl p-4 ${rest > 0 && cashPart > 0 ? "bg-blue-50" : "bg-red-50"}`}>
+                    <div className="text-sm text-gray-500">Qolgan qismi</div>
+                    <div className={`text-2xl sm:text-4xl font-extrabold ${rest > 0 && cashPart > 0 ? "text-blue-700" : "text-red-600"}`}>{won(Math.max(rest, 0))}</div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-4 gap-2 sm:gap-3">
+                  {BILLS.map((b) => (
+                    <button key={b} onClick={() => setCashPart((r) => r + b)} className="h-14 sm:h-16 rounded-2xl bg-emerald-600 active:bg-emerald-700 text-white text-lg sm:text-2xl font-bold shadow">
+                      {num(b)}
+                    </button>
+                  ))}
+                </div>
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                  {(["card", "transfer"] as const).map((m) => (
+                    <button
+                      key={m}
+                      onClick={() => setRestMethod(m)}
+                      className={`h-14 rounded-2xl text-lg font-bold border-2 ${restMethod === m ? "border-blue-600 bg-blue-50 text-blue-800" : "border-gray-200 bg-white"}`}
+                    >
+                      {METHOD_ICONS[m]} Qolgani — {PAYMENT_LABELS[m]}
+                    </button>
+                  ))}
+                  <button onClick={() => setCashPart(0)} className="h-14 rounded-2xl bg-gray-100 text-lg font-semibold">
+                    Tozalash
+                  </button>
+                </div>
+                {cashPart > 0 && rest > 0 ? (
+                  <div className="rounded-2xl bg-blue-50 p-4 text-lg">
+                    💵 Naqd <b>{won(cashPart)}</b> oling,{" "}
+                    {restMethod === "card" ? (
+                      <>
+                        💳 terminalda <b>{won(rest)}</b> ni kartadan o&apos;tkazing
+                      </>
+                    ) : (
+                      <>
+                        🏦 <b>{won(rest)}</b> o&apos;tkazilganini tekshiring
+                      </>
+                    )}
+                    , keyin &quot;Tasdiqlash&quot;.
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-red-50 p-4 text-red-700">
+                    Naqd qismi 0 dan katta va {won(due)} dan kichik bo&apos;lishi kerak.
+                  </div>
+                )}
               </>
             )}
 

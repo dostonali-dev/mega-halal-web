@@ -158,25 +158,47 @@ export default function CustomerDisplayPage() {
               </div>
             )}
             <div ref={listRef} className="flex-1 min-h-0 overflow-auto bg-white rounded-3xl shadow-sm">
-              {lines.map((l, i) => {
-                const last = i === lines.length - 1;
-                return (
-                  <div
-                    key={l.key}
-                    className={`grid grid-cols-[48px_1fr_auto_auto] gap-4 items-center px-6 py-4 border-b border-gray-200 ${last ? "bg-green-50" : ""}`}
-                  >
-                    <div className="text-xl text-gray-400">{i + 1}</div>
-                    <div className="text-2xl font-semibold leading-tight">{l.name}</div>
-                    <div className="text-xl text-gray-500 text-right whitespace-nowrap">
-                      {formatQty(l.qty)} × {won(l.unitPrice)}
-                    </div>
-                    <div className="text-2xl font-bold text-right min-w-[140px]">
-                      {won(l.total)}
-                      {l.discount > 0 && <div className="text-base font-normal text-green-700">−{won(l.discount)}</div>}
-                    </div>
-                  </div>
-                );
-              })}
+              <table className="w-full border-collapse">
+                <thead className="sticky top-0 z-10">
+                  <tr className="bg-slate-800 text-white text-left">
+                    <th className="px-4 py-3 w-14 text-lg font-semibold text-center">№</th>
+                    <th className="px-4 py-3 text-lg font-semibold">
+                      Mahsulot <span className="text-slate-400 text-base font-normal">상품명</span>
+                    </th>
+                    <th className="px-4 py-3 text-lg font-semibold text-center whitespace-nowrap">
+                      Soni <span className="text-slate-400 text-base font-normal">수량</span>
+                    </th>
+                    <th className="px-4 py-3 text-lg font-semibold text-right whitespace-nowrap">
+                      Narx <span className="text-slate-400 text-base font-normal">단가</span>
+                    </th>
+                    {lines.some((x) => x.discount > 0) && (
+                      <th className="px-4 py-3 text-lg font-semibold text-right whitespace-nowrap">
+                        Chegirma <span className="text-slate-400 text-base font-normal">할인</span>
+                      </th>
+                    )}
+                    <th className="px-4 py-3 text-lg font-semibold text-right whitespace-nowrap">
+                      Summa <span className="text-slate-400 text-base font-normal">금액</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {lines.map((l, i) => {
+                    const last = i === lines.length - 1;
+                    return (
+                      <tr key={l.key} className={`border-b border-gray-200 ${last ? "bg-green-100" : i % 2 ? "bg-slate-50" : "bg-white"}`}>
+                        <td className="px-4 py-3 text-xl text-gray-400 text-center">{i + 1}</td>
+                        <td className="px-3 py-3 text-xl font-semibold leading-snug">{l.name}</td>
+                        <td className="px-4 py-3 text-2xl text-center font-semibold whitespace-nowrap">{formatQty(l.qty)}</td>
+                        <td className="px-4 py-3 text-xl text-right text-gray-600 whitespace-nowrap">{won(l.unitPrice)}</td>
+                        {lines.some((x) => x.discount > 0) && (
+                          <td className="px-4 py-3 text-xl text-right text-green-700 whitespace-nowrap">{l.discount > 0 ? "−" + won(l.discount) : ""}</td>
+                        )}
+                        <td className="px-4 py-3 text-2xl font-bold text-right whitespace-nowrap">{won(l.total)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </>
         )}

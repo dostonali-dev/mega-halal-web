@@ -47,21 +47,44 @@ type LastSale = {
   printed: boolean;
 };
 
+// ok — qisqa "pik" (skanerga o'xshash); xato — baland, ikki marta "bip-bop"
+// ogohlantirish, kassir boshini ko'tarmasdan ham "topilmadi"ni eshitsin
 function beep(ok: boolean) {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx();
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = ok ? 1200 : 300;
-    g.gain.value = 0.08;
-    o.connect(g).connect(ctx.destination);
-    o.start();
-    o.stop(ctx.currentTime + (ok ? 0.06 : 0.35));
-    o.onended = () => ctx.close();
+    const tone = (freq: number, start: number, dur: number, type: OscillatorType, vol: number) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, ctx.currentTime + start);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + start);
+      o.stop(ctx.currentTime + start + dur);
+    };
+    if (ok) {
+      tone(1200, 0, 0.07, "sine", 0.08);
+      setTimeout(() => ctx.close(), 200);
+    } else {
+      tone(880, 0, 0.16, "square", 0.18);
+      tone(440, 0.2, 0.16, "square", 0.18);
+      tone(880, 0.45, 0.16, "square", 0.18);
+      tone(440, 0.65, 0.3, "square", 0.18);
+      setTimeout(() => ctx.close(), 1200);
+    }
   } catch {
     /* ovoz shart emas */
   }
+}
+
+function focusById(id: string) {
+  // Mobil va kompyuter ko'rinishida bir xil id li ikkita input bor — ko'rinib turganini olamiz.
+  const all = Array.from(document.querySelectorAll<HTMLInputElement>(`[id="${id}"]`));
+  const el = all.find((x) => x.offsetParent !== null) ?? null;
+  el?.focus();
+  el?.select();
 }
 
 function isTypingTarget(el: EventTarget | null) {
@@ -531,7 +554,7 @@ export default function PosPage() {
   const handleNavKey = (e: React.KeyboardEvent | KeyboardEvent, fieldEmpty: boolean) => {
     if (e.key === "ArrowDown") moveSelection(1);
     else if (e.key === "ArrowUp") moveSelection(-1);
-    else if (e.key === "Delete" && fieldEmpty) removeSelected();
+    else if ((e.key === "Delete" || e.key === "Backspace") && fieldEmpty) removeSelected();
     else if ((e.key === "+" || e.key === "Add") && fieldEmpty && selectedKey) changeSelectedQty(1);
     else if ((e.key === "-" || e.key === "Subtract") && fieldEmpty && selectedKey) changeSelectedQty(-1);
     else if (e.key === "Escape" && fieldEmpty) setSelectedKey(null);
@@ -541,7 +564,7 @@ export default function PosPage() {
   };
 
   useEffect(() => {
-    navKeyRef.current = (e: KeyboardEvent) => ["ArrowUp", "ArrowDown", "Delete"].includes(e.key) && handleNavKey(e, true);
+    navKeyRef.current = (e: KeyboardEvent) => ["ArrowUp", "ArrowDown", "Delete", "Backspace"].includes(e.key) && handleNavKey(e, true);
   });
 
   // Tanlangan qator ko'rinib tursin (ro'yxat uzun bo'lsa)
@@ -669,6 +692,9 @@ export default function PosPage() {
       payment_method: r.method,
       cash_received: r.cashReceived,
       change_amount: r.change,
+      paid_cash: r.paid?.cash ?? 0,
+      paid_card: r.paid?.card ?? 0,
+      paid_transfer: r.paid?.transfer ?? 0,
       cashier: staff?.name ?? null,
     };
     const p_items = active.lines.map((l) => ({
@@ -720,11 +746,18 @@ export default function PosPage() {
         method: PAYMENT_LABELS[r.method],
         cashReceived: r.cashReceived,
         change: r.change,
+        parts: r.paid
+          ? [
+              { label: "Naqd", amount: r.paid.cash },
+              { label: "Karta", amount: r.paid.card },
+              { label: "O'tkazma", amount: r.paid.transfer },
+            ].filter((x) => x.amount > 0)
+          : undefined,
         customerName: c?.name ?? null,
         bonusEarned: Number(res.bonus_earned) || 0,
       },
     });
-    if (r.method === "cash") openDrawer("cash");
+    if (r.method === "cash" || (r.paid?.cash ?? 0) > 0) openDrawer("cash");
     channelRef.current?.postMessage({
       type: "paid",
       total: r.total,
@@ -747,13 +780,34 @@ export default function PosPage() {
     focusScan();
   };
 
+  // F tugmalari uchun eng so'nggi funksiyalar (effekt qayta ulanmasin)
+  const openDrawerRef = useRef(openDrawer);
+  const addTabRef = useRef(addTab);
+  const hasDrawerRef = useRef(hasDrawer);
+  useEffect(() => {
+    openDrawerRef.current = openDrawer;
+    addTabRef.current = addTab;
+    hasDrawerRef.current = hasDrawer;
+  });
+
   // --- Klaviatura: F2 = to'lov, skaner har doim shtrix maydoniga tushsin ---
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (showPayment || showHistory || showNewCustomer || editCustomer || debtCustomer || showFreeItem || shiftBlocking) return;
-      if (e.key === "F2") {
+      // F tugmalari: F2 to'lov, F3 mahsulot qidirish, F4 mijoz qidirish,
+      // F6 erkin narxli mahsulot, F7 tarix, F8 pul tortmasi, F9 yangi savdo
+      const fkeys: Record<string, () => void> = {
+        F2: openPayment,
+        F3: () => focusById("pos-product-search"),
+        F4: () => focusById("pos-customer-search"),
+        F6: () => setShowFreeItem(true),
+        F7: () => setShowHistory(true),
+        F8: () => hasDrawerRef.current && openDrawerRef.current("manual"),
+        F9: () => addTabRef.current(),
+      };
+      if (fkeys[e.key]) {
         e.preventDefault();
-        openPayment();
+        fkeys[e.key]();
         return;
       }
       if (lastSaleRef.current) setLastSale(null);
@@ -1031,6 +1085,7 @@ export default function PosPage() {
             </button>
             <div className="relative flex-1">
               <input
+                id="pos-product-search"
                 value={productQuery}
                 onChange={(e) => setProductQuery(e.target.value)}
                 placeholder="🔍 Mahsulot nomi yoki kodi"
@@ -1098,7 +1153,9 @@ export default function PosPage() {
                         )}
                       </div>
                     </div>
-                    <button onClick={() => removeLine(l.key)} className="w-9 h-9 rounded-xl text-red-500 bg-red-50">🗑</button>
+                    <button onClick={() => removeLine(l.key)} title="O'chirish" aria-label="O'chirish" className="w-10 h-10 rounded-xl border-2 border-red-300 text-red-600 text-xl font-black leading-none">
+                      ✕
+                    </button>
                   </div>
                   <div className="flex items-center justify-between mt-2">
                     <div className="flex items-center gap-1">
@@ -1177,7 +1234,8 @@ export default function PosPage() {
                 <input
                   autoFocus
                   inputMode="search"
-                  value={customerQuery}
+                  id="pos-customer-search"
+            value={customerQuery}
                   onChange={(e) => setCustomerQuery(e.target.value)}
                   placeholder="Telefon raqamining oxiri yoki ism"
                   className="w-full h-12 rounded-xl border-2 px-3 select-text"
@@ -1256,7 +1314,7 @@ export default function PosPage() {
           👤<span className="hidden xl:inline"> Yangi mijoz</span>
         </button>
         <button onClick={() => setShowHistory(true)} title="Tarix" className="h-11 px-3 xl:px-4 rounded-xl border bg-white hover:bg-gray-50 font-semibold whitespace-nowrap">
-          🕘<span className="hidden xl:inline"> Tarix</span> <span className="ml-1 px-2 rounded-lg bg-blue-100 text-blue-700">{todayCount}</span>
+          🕘<span className="hidden xl:inline"> Tarix</span><kbd className="ml-1 px-1 rounded bg-gray-200 text-gray-500 text-[10px] font-mono align-middle">F7</kbd> <span className="ml-1 px-2 rounded-lg bg-blue-100 text-blue-700">{todayCount}</span>
         </button>
         <button
           onClick={() => setEditQuick((v) => !v)}
@@ -1277,7 +1335,7 @@ export default function PosPage() {
             title="Pul tortmasini ochish"
             className="h-11 px-3 xl:px-4 rounded-xl border-2 border-amber-400 bg-amber-50 font-bold whitespace-nowrap active:scale-95"
           >
-            💰<span className="hidden xl:inline"> Tortma</span>
+            💰<span className="hidden xl:inline"> Tortma</span><kbd className="ml-1 px-1 rounded bg-gray-200 text-gray-500 text-[10px] font-mono align-middle">F8</kbd>
           </button>
         )}
         <div className="flex-1" />
@@ -1307,7 +1365,7 @@ export default function PosPage() {
           {/* Tablar */}
           <div className="flex items-center gap-2 overflow-x-auto shrink-0">
             <button onClick={addTab} className="h-11 px-4 rounded-xl bg-white border-2 border-dashed border-blue-300 text-blue-700 font-semibold whitespace-nowrap">
-              + Yangi savdo
+              + Yangi savdo<kbd className="ml-1 px-1 rounded bg-gray-200 text-gray-500 text-[10px] font-mono align-middle">F9</kbd>
             </button>
             {tabs.map((t) => (
               <div
@@ -1340,6 +1398,7 @@ export default function PosPage() {
           <div className="grid grid-cols-2 gap-3 shrink-0 relative">
             <div className="relative">
               <input
+                id="pos-product-search"
                 value={productQuery}
                 onChange={(e) => setProductQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -1350,7 +1409,7 @@ export default function PosPage() {
                     focusScan();
                   }
                 }}
-                placeholder="🔍 Mahsulot qidirish (nomi yoki kodi)..."
+                placeholder="🔍 Mahsulot qidirish (nomi yoki kodi)…  F3"
                 className="w-full h-14 rounded-2xl border-2 border-gray-200 focus:border-green-600 outline-none px-4 text-lg bg-white select-text"
               />
               {productResults.length > 0 && (
@@ -1491,9 +1550,11 @@ export default function PosPage() {
                         e.stopPropagation();
                         removeLine(l.key);
                       }}
-                      className="w-10 h-10 rounded-xl text-red-500 hover:bg-red-50"
+                      title="O'chirish (Delete)"
+                      aria-label="O'chirish"
+                      className="w-10 h-10 rounded-xl border-2 border-red-300 text-red-600 text-xl font-black leading-none hover:bg-red-600 hover:text-white"
                     >
-                      🗑
+                      ✕
                     </button>
                   </div>
                 );
@@ -1511,7 +1572,7 @@ export default function PosPage() {
               className="h-14 px-4 rounded-2xl border-2 border-dashed border-green-500 bg-green-50 text-green-800 font-bold shadow-sm active:scale-95 transition"
             >
               ➕ Mahsulot
-              <span className="block text-xs font-normal">narxni yozish</span>
+              <span className="block text-xs font-normal">narxni yozish · F6</span>
             </button>
             {quickProducts.length === 0 && (
               <div className="text-sm text-gray-400 px-1">
@@ -1598,6 +1659,7 @@ export default function PosPage() {
           )}
 
           <input
+            id="pos-customer-search"
             value={customerQuery}
             onChange={(e) => setCustomerQuery(e.target.value)}
             onFocus={() => setPadTarget("customer")}
@@ -1605,7 +1667,7 @@ export default function PosPage() {
               if (e.key === "Enter" && customerResults[0]) setCustomer(customerResults[0]);
               if (e.key === "Escape") setCustomerQuery("");
             }}
-            placeholder="🔍 Mijoz: telefon raqami yoki ismi"
+            placeholder="🔍 Mijoz: telefon yoki ism  F4"
             className={`h-12 rounded-xl border-2 px-3 outline-none select-text shrink-0 ${padTarget === "customer" ? "border-green-600" : "border-gray-200"}`}
           />
 

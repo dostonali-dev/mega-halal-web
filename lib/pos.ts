@@ -43,14 +43,18 @@ export type CartTab = {
   createdAt: number;
 };
 
-export type PaymentMethod = "cash" | "transfer" | "card" | "debt";
+export type PaymentMethod = "cash" | "transfer" | "card" | "debt" | "mixed";
 
 export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   cash: "Naqd",
   transfer: "O'tkazma",
   card: "Karta",
   debt: "Qarz",
+  mixed: "Aralash",
 };
+
+// Aralash to'lov qismlari: chekdagi naqd/karta/o'tkazma summalari
+export type PaidParts = { cash: number; card: number; transfer: number };
 
 export function productPrice(p: PosProduct): number {
   // Kassada do'kon narxi ishlatiladi (bo'lmasa — oddiy narx)
