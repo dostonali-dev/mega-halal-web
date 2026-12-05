@@ -1,3 +1,5 @@
+export type GroupRow = { name: string; qty: number; revenue: number; cost: number | null; checks: number };
+
 export type Report = {
   summary: { count: number; revenue: number; subtotal: number; discount: number; bonus_used: number; bonus_earned: number; customers: number; with_customer: number };
   by_method: Record<string, { count: number; sum: number }>;
@@ -7,7 +9,9 @@ export type Report = {
   by_hour: { h: number; count: number; sum: number }[];
   by_weekday: { w: number; count: number; sum: number }[];
   by_cashier: { name: string; count: number; sum: number }[];
-  products: { id: number | null; name: string; qty: number; revenue: number; cost: number | null }[];
+  products: { id: number | null; name: string; qty: number; revenue: number; cost: number | null; checks?: number }[];
+  by_supplier?: GroupRow[];
+  by_category?: GroupRow[];
   drawer: { sales: Record<string, number>; refunds: Record<string, number>; debt_paid: Record<string, number> };
 };
 

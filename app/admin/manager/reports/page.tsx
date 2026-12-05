@@ -6,9 +6,11 @@ import { supabase } from "@/lib/supabase";
 import { MProduct, fetchAllProducts } from "@/lib/manager";
 import { BarChart, ShareBar } from "./charts";
 import ShiftsReport from "./ShiftsReport";
+import LiveCompare from "./LiveCompare";
+import SalesTab from "./SalesTab";
 import { METHOD_LABELS, Report, addDays, daysBetween, seoulDate, won } from "./types";
 
-type Tab = "overview" | "products" | "groups" | "shifts";
+type Tab = "sales" | "overview" | "products" | "groups" | "shifts";
 type Sort = "qty" | "revenue" | "profit" | "least" | "unsold";
 const WEEKDAYS = ["", "Du", "Se", "Ch", "Pa", "Ju", "Sh", "Ya"];
 
@@ -31,7 +33,7 @@ function presets() {
 
 // Kassa hisobotlari: savdo, foyda, mahsulotlar, kategoriya/firma, kun yopish (마감)
 export default function ReportsPage() {
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>("sales");
   const [from, setFrom] = useState(seoulDate);
   const [to, setTo] = useState(seoulDate);
   const [rep, setRep] = useState<Report | null>(null);
@@ -65,6 +67,28 @@ export default function ReportsPage() {
 
   const activePreset = presets().find((p) => p.from === a && p.to === b)?.key;
 
+  const dateBar = (
+    <div className="rounded-2xl bg-white border p-3 flex gap-2 flex-wrap items-center">
+      <span className="text-sm font-bold text-gray-600 mr-1">📅 Davr:</span>
+                {presets().map((p) => (
+                  <button
+                    key={p.key}
+                    onClick={() => {
+                      setFrom(p.from);
+                      setTo(p.to);
+                    }}
+                    className={`h-9 px-3 rounded-lg text-sm font-semibold ${activePreset === p.key ? "bg-gray-900 text-white" : "bg-gray-100"}`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 rounded-lg border-2 px-2 bg-white select-text" />
+                <span className="text-gray-400">—</span>
+                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 rounded-lg border-2 px-2 bg-white select-text" />
+                {loading && <span className="text-sm text-gray-400">Yuklanmoqda…</span>}
+    </div>
+  );
+
   return (
     <div className="pos-shell min-h-screen bg-slate-100 text-gray-900">
       <div className="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3 space-y-3">
@@ -72,12 +96,12 @@ export default function ReportsPage() {
           <Link href="/admin/manager" className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center text-lg">
             ‹
           </Link>
-          <h1 className="text-xl font-bold">Hisobotlar</h1>
+          <h1 className="text-xl font-bold">Kassa hisoboti</h1>
           <div className="flex gap-1.5 flex-wrap">
             {(
               [
-                ["overview", "📊 Umumiy"],
-                ["products", "📦 Mahsulotlar"],
+                ["sales", "📊 Savdo"],
+                ["overview", "📈 Tahlil"],
                 ["groups", "🗂 Kategoriya / firma"],
                 ["shifts", "🔒 Smenalar"],
               ] as const
@@ -88,29 +112,11 @@ export default function ReportsPage() {
             ))}
           </div>
         </div>
-        {(
-          <div className="flex gap-2 flex-wrap items-center">
-            {presets().map((p) => (
-              <button
-                key={p.key}
-                onClick={() => {
-                  setFrom(p.from);
-                  setTo(p.to);
-                }}
-                className={`h-9 px-3 rounded-lg text-sm font-semibold ${activePreset === p.key ? "bg-gray-900 text-white" : "bg-gray-100"}`}
-              >
-                {p.label}
-              </button>
-            ))}
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 rounded-lg border-2 px-2 bg-white select-text" />
-            <span className="text-gray-400">—</span>
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 rounded-lg border-2 px-2 bg-white select-text" />
-            {loading && <span className="text-sm text-gray-400">Yuklanmoqda…</span>}
-          </div>
-        )}
       </div>
 
-      <div className="p-4 max-w-6xl mx-auto">
+      <div className="p-4 max-w-7xl mx-auto space-y-4">
+        {tab === "sales" && <LiveCompare />}
+        {dateBar}
         {err && tab !== "shifts" && (
           <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-red-700 mb-4">
             Hisobot yuklanmadi: {err}
@@ -118,6 +124,7 @@ export default function ReportsPage() {
             <span className="text-sm">supabase_migration_reports.sql ishga tushirilganmi?</span>
           </div>
         )}
+        {tab === "sales" && <SalesTab rep={rep} products={products} from={a} to={b} loading={loading} />}
         {tab === "overview" && rep && <Overview rep={rep} prev={prev} from={a} to={b} days={days} />}
         {tab === "products" && rep && <ProductsTab rep={rep} products={products} from={a} to={b} />}
         {tab === "groups" && rep && <GroupsTab rep={rep} products={products} />}
