@@ -6,8 +6,9 @@ import { normalizePhone, phoneToEmail } from "@/lib/phone";
 
 // Kassada (POS) yangi mijoz qo'shish. Mijoz Mega ilovasi bilan UMUMIY
 // ro'yxatga (profiles) yoziladi: unga tasodifiy parol bilan hisob ochiladi.
-// Keyinchalik mijoz ilovada "Parolni tiklash" (SMS kod) orqali shu raqam
-// bilan kirib, kassada yig'ilgan bonuslari va qarzini ko'ra oladi.
+// Keyinchalik mijoz ilovada oddiy "Ro'yxatdan o'tish" (SMS kod) orqali shu
+// raqam bilan hisobni o'ziniki qilib oladi (lib/claimableAccount.ts) —
+// kassada yig'ilgan bonuslari, chegirmasi va qarzi saqlanib qoladi.
 export async function POST(req: NextRequest) {
   const auth = await requireStaff(req, ["pos", "customers"]);
   if (auth.error) return auth.error;

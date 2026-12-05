@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { normalizePhone, phoneToEmail } from "@/lib/phone";
+import { isClaimableAccount } from "@/lib/claimableAccount";
 
 export async function POST(req: NextRequest) {
   try {
@@ -40,7 +41,16 @@ export async function POST(req: NextRequest) {
       .eq("phone", digits)
       .maybeSingle();
     if (existingProfile) {
-      return NextResponse.json({ error: "Bu raqam bilan hisob allaqachon mavjud." }, { status: 400 });
+      // Kassada ochilgan, lekin hali ishlatilmagan hisob — mijoz uni o'ziniki
+      // qilib oladi: parol o'rnatiladi, bonus/qarz/chegirma saqlanadi
+      if (!(await isClaimableAccount(existingProfile.id))) {
+        return NextResponse.json({ error: "Bu raqam bilan hisob allaqachon mavjud." }, { status: 400 });
+      }
+      const { error: pwError } = await supabaseAdmin.auth.admin.updateUserById(existingProfile.id, { password });
+      if (pwError) return NextResponse.json({ error: pwError.message }, { status: 500 });
+      await supabaseAdmin.from("profiles").update({ name: name.trim() }).eq("id", existingProfile.id);
+      await supabaseAdmin.from("otp_codes").delete().eq("id", otpRow.id);
+      return NextResponse.json({ success: true, claimed: true });
     }
 
     const email = phoneToEmail(digits);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { sendSms } from "@/lib/solapi";
 import { normalizePhone } from "@/lib/phone";
+import { isClaimableAccount } from "@/lib/claimableAccount";
 
 const CODE_TTL_MINUTES = 5;
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
       .eq("phone", digits)
       .maybeSingle();
 
-    if (purpose === "signup" && existingProfile) {
+    if (purpose === "signup" && existingProfile && !(await isClaimableAccount(existingProfile.id))) {
       return NextResponse.json({ error: "Bu raqam bilan hisob allaqachon mavjud." }, { status: 400 });
     }
     if (purpose === "reset" && !existingProfile) {
