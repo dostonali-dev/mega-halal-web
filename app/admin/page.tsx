@@ -4,7 +4,6 @@ import Link from "next/link";
 import AdminNotificationBell from "@/components/AdminNotificationBell";
 import { useStaff } from "@/components/StaffGate";
 import { pathPermission } from "@/lib/staff";
-import DesktopStartChoice from "@/components/DesktopStartChoice";
 
 export default function AdminPage() {
   const { staff, can, logout } = useStaff();
@@ -46,7 +45,6 @@ export default function AdminPage() {
           <AdminNotificationBell />
         </div>
 
-        <DesktopStartChoice />
         <div className="grid grid-cols-2 gap-4">
           {menuItems.map((item) => (
             <Link
