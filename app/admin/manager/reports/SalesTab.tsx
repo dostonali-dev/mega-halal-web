@@ -144,6 +144,19 @@ export default function SalesTab({
     [products],
   );
 
+  // Firma/Katalog ko'rinishida yuqoridagi qidiruv katagi — erkin yozish
+  // o'rniga, shu davrdagi hisobotda chiqqan nomlar ro'yxatidan birini
+  // tanlab qo'yish mumkin (telefonda yozishning o'rniga tanlash qulayroq).
+  const nameOptions = useMemo(
+    () =>
+      view === "product"
+        ? []
+        : [...new Set(rows.map((r) => r.name))].sort((a, b) =>
+            a.localeCompare(b, "uz"),
+          ),
+    [rows, view],
+  );
+
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = useMemo(() => {
     const grouped = view !== "product";
@@ -247,18 +260,31 @@ export default function SalesTab({
           </span>
         </div>
         <div className="flex gap-2 flex-wrap items-center">
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={
-              view === "product"
-                ? "🔍 Mahsulot nomi"
-                : view === "supplier"
-                  ? "🔍 Firma nomi"
-                  : "🔍 Katalog nomi"
-            }
-            className="h-11 flex-1 min-w-[180px] rounded-xl border-2 px-3 select-text"
-          />
+          {view === "product" ? (
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="🔍 Mahsulot nomi"
+              className="h-11 flex-1 min-w-[180px] rounded-xl border-2 px-3 select-text"
+            />
+          ) : (
+            <select
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className="h-11 flex-1 min-w-[180px] rounded-xl border-2 px-3"
+            >
+              <option value="">
+                {view === "supplier"
+                  ? "🏭 Barcha firmalar"
+                  : "🗂 Barcha kataloglar"}
+              </option>
+              {nameOptions.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          )}
           {view === "product" && (
             <>
               <select
