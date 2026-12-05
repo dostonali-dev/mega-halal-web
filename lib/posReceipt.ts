@@ -36,7 +36,9 @@ export function receiptHtml(d: ReceiptData) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Chek #${d.saleId}</title><style>
 @page { size: 80mm auto; margin: 0; }
 * { box-sizing: border-box; }
-body { margin: 0 auto; padding: 2mm 0 6mm; width: 72mm; font-family: "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif; font-size: 12px; color: #000; }
+/* BIXOLON SRP-330II/350: qog'oz 80 mm, lekin chop etish kengligi ~72 mm va chapdan boshlanadi —
+   shuning uchun mazmun chapga tekislanib, 64 mm ichida qoladi (o'ng tomoni qirqilmasin) */
+body { margin: 0; padding: 2mm 0 6mm 1mm; width: 65mm; font-family: "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif; font-size: 12px; color: #000; }
 .center { text-align: center; }
 .store { font-size: 20px; font-weight: 800; letter-spacing: 1px; }
 .muted { font-size: 11px; }

@@ -81,7 +81,7 @@ export function shiftReceiptHtml(s: PosShift, storeName: string, showDiff: boole
   const counted = Number(s.cash_counted || 0);
   const left = Number(s.cash_left || 0);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-@page { size: 80mm auto; margin: 0; } body { width: 72mm; margin: 0 4mm; font-family: Arial, sans-serif; font-size: 12px; color:#000 }
+@page { size: 80mm auto; margin: 0; } body { width: 65mm; margin: 0; padding-left: 1mm; font-family: Arial, sans-serif; font-size: 12px; color:#000 }
 h2 { text-align:center; margin: 6px 0 2px; font-size: 16px } table { width: 100%; border-collapse: collapse } td { padding: 2px 0 }
 .hr { border-top: 1px dashed #000; margin: 6px 0 } .c { text-align:center }
 </style></head><body>
