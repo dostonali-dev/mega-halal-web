@@ -206,3 +206,17 @@ nav {
 .pos-shell input.pos-scan { border-color: #60a5fa !important; }
 .pos-shell input.pos-scan:focus { border-color: #2563eb !important; }
 .pos-shell select { min-height: 0 !important; padding: 0 8px !important; font-size: inherit !important; }
+
+/* ===== Admin bosh sahifa — yorug' binafsha (lavanda) mavzu =====
+   Yuqoridagi qora mavzu qoidalarini faqat .mega-lav ichida bekor qiladi. */
+.mega-lav :is(h1, h2, h3, p, span, label, li, a, td, th) {
+  color: revert-layer;
+}
+.mega-lav input {
+  background-color: #ffffff !important;
+  color: #1e1b4b !important;
+  border-color: transparent !important;
+}
+.mega-lav input::placeholder { color: #a5a3c9 !important; }
+body:has(.mega-lav) { background-color: #eef0fb !important; }
+body:has(.mega-lav) .admin-safe-top { background-color: #eef0fb !important; }

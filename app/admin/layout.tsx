@@ -40,6 +40,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           qotib turadi va ostidan hech narsa ko'rinmaydi. */}
       <div
         aria-hidden="true"
+        className="admin-safe-top"
         style={{
           position: "sticky",
           top: 0,

@@ -22,7 +22,7 @@ type AdminNotification = {
 // Bu push o'zi (OneSignal orqali) qurilmaga yetib bormagan taqdirda ham,
 // admin shu yerdan "nima yuborilgan edi" - deb tekshira oladi (push_ok/
 // push_error ustunlari orqali - lib/onesignal.ts'dagi sendAdminPush yozadi).
-export default function AdminNotificationBell() {
+export default function AdminNotificationBell({ light = false }: { light?: boolean } = {}) {
   const router = useRouter();
   const [loggedIn, setLoggedIn] = useState(false);
   const [open, setOpen] = useState(false);
@@ -92,12 +92,13 @@ export default function AdminNotificationBell() {
         onClick={openPanel}
         aria-label="Bildirishnomalar"
         className="flex items-center justify-center w-11 h-11 rounded-full flex-shrink-0 relative"
-        style={{
-          backgroundColor: "#16a34a",
-          boxShadow: "0 2px 8px rgba(0,0,0,0.35)",
-        }}
+        style={
+          light
+            ? { backgroundColor: "#ffffff", boxShadow: "0 8px 20px rgba(108,92,231,0.18)" }
+            : { backgroundColor: "#16a34a", boxShadow: "0 2px 8px rgba(0,0,0,0.35)" }
+        }
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={light ? "#6c5ce7" : "#ffffff"} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
