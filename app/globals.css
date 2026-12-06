@@ -179,6 +179,44 @@ nav {
 .auth-glass-panel .bg-red-50 {
   background-color: rgba(239, 68, 68, 0.2) !important;
 }
+/* ===== ADMIN — yorug' binafsha (lavanda) mavzu =====
+   Yuqoridagi qora mavzu mijozlar ilovasi uchun qoladi. Admin sahifalarida
+   (.admin-page-shell ichida) ranglar shu yerda yorug' binafshaga almashtiriladi.
+   Kassa/menejer sahifalari (.pos-shell) pastdagi o'z qoidalari bilan qoladi. */
+body:has(.admin-page-shell) { background-color: #eef0fb !important; }
+body:has(.admin-page-shell) .admin-safe-top { background-color: #eef0fb !important; }
+.admin-page-shell main { background: #eef0fb !important; }
+.admin-page-shell :is(h1, h2, h3, p, span, label, li, a, td, th) { color: #1e1b4b; }
+.admin-page-shell .bg-white {
+  background-color: #ffffff !important;
+  border-color: #ebe9f8 !important;
+}
+.admin-page-shell :is(.rounded-xl, .rounded-2xl, .rounded-3xl).bg-white:not(.pos-shell *) { box-shadow: 0 8px 24px rgba(108, 92, 231, 0.08); }
+.admin-page-shell :is(.bg-gray-50, .bg-gray-100, .bg-green-50) { background-color: #f4f3fc !important; }
+.admin-page-shell .bg-green-100 { background-color: #efecff !important; }
+.admin-page-shell :is(.border-green-100, .border-gray-200, .border-gray-300, .border) { border-color: #ebe9f8 !important; }
+.admin-page-shell .text-black { color: #1e1b4b !important; }
+.admin-page-shell :is(.text-gray-400, .text-gray-500) { color: #8a87b5 !important; }
+.admin-page-shell :is(.text-gray-600, .text-gray-700) { color: #5f5c8a !important; }
+.admin-page-shell :is(.text-green-600, .text-green-700, .text-green-800):not(.pos-shell *) { color: #5a49d6 !important; }
+.admin-page-shell :is(.bg-green-500, .bg-green-600, .bg-blue-500, .bg-blue-600):not(.pos-shell *) { background-color: #6c5ce7 !important; }
+.admin-page-shell :is(.bg-green-700, .bg-blue-700, .hover\:bg-green-700:hover, .hover\:bg-green-800:hover, .hover\:bg-blue-700:hover):not(.pos-shell *) { background-color: #5a49d6 !important; }
+.admin-page-shell :is(.border-green-500, .border-green-600, .focus\:border-green-500:focus, .focus\:border-green-600:focus):not(.pos-shell *) { border-color: #6c5ce7 !important; }
+.admin-page-shell :is(.bg-green-600, .bg-green-700, .bg-green-500) :is(span, p, a) { color: #ffffff; }
+.admin-page-shell .text-white { color: #ffffff !important; }
+.admin-page-shell :is(input, textarea, select) {
+  background-color: #ffffff !important;
+  color: #1e1b4b !important;
+  border-color: #e3e0f7 !important;
+}
+.admin-page-shell :is(input, textarea, select):focus { border-color: #6c5ce7 !important; outline: none; }
+.admin-page-shell :is(input, textarea)::placeholder { color: #a5a3c9 !important; }
+.admin-page-shell nav { background-color: #ffffff !important; border-color: #ebe9f8 !important; }
+.admin-page-shell .status-pending { background-color: #fff4e0 !important; color: #b45309 !important; }
+.admin-page-shell .status-paid { background-color: #e3f8f0 !important; color: #047857 !important; }
+.admin-page-shell .status-shipped { background-color: #e6efff !important; color: #1d4ed8 !important; }
+.admin-page-shell .status-cancelled { background-color: #fde8e8 !important; color: #b91c1c !important; }
+
 /* ===== Kassa (POS) — yorug' mavzu =====
    Yuqoridagi qora mavzu qoidalari butun sayt uchun. Kassa ekrani do'konda
    yorug' joyda ishlatiladi, shuning uchun /admin/pos ichida (.pos-shell)

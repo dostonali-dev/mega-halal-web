@@ -489,8 +489,8 @@ export default function AdminProductsPage() {
   return (
     <main className="p-6 md:p-10">
       <div className="flex items-center justify-between">
-        <Link href="/admin" aria-label="Menyu" className="inline-flex items-center justify-center w-11 h-11 rounded-full flex-shrink-0" style={{ backgroundColor: "#dcfce7" }}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15803d" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <Link href="/admin" aria-label="Menyu" className="inline-flex items-center justify-center w-11 h-11 rounded-full flex-shrink-0" style={{ backgroundColor: "#ffffff", boxShadow: "0 6px 16px rgba(108,92,231,0.15)" }}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6c5ce7" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 18l-6-6 6-6" />
           </svg>
         </Link>
@@ -522,7 +522,7 @@ export default function AdminProductsPage() {
               onClick={() => setShowFilterSheet(true)}
               aria-label="Qo'shimcha filtrlar"
               className={`relative w-10 h-10 rounded-lg flex items-center justify-center text-lg ${hasActiveFilters ? "bg-blue-600 text-white" : ""}`}
-              style={!hasActiveFilters ? { backgroundColor: "#2a2a2a", color: "#ffffff" } : undefined}
+              style={!hasActiveFilters ? { backgroundColor: "#efecff", color: "#5a49d6" } : undefined}
             >
               ⚙️
               {hasActiveFilters && (
@@ -658,7 +658,7 @@ export default function AdminProductsPage() {
                 <button
                   onClick={clearAdvancedFilters}
                   className="flex-1 font-bold py-3 rounded-xl"
-                  style={{ backgroundColor: "#2a2a2a", color: "#ffffff" }}
+                  style={{ backgroundColor: "#efecff", color: "#5a49d6" }}
                 >
                   Tozalash
                 </button>
@@ -725,7 +725,7 @@ export default function AdminProductsPage() {
               <button
                 onClick={clearSelection}
                 className="px-4 text-sm font-bold rounded-xl"
-                style={{ backgroundColor: "#2a2a2a", color: "#ffffff" }}
+                style={{ backgroundColor: "#efecff", color: "#5a49d6" }}
               >
                 Bekor qilish
               </button>
