@@ -1124,17 +1124,17 @@ export default function PosPage() {
 
           {/* Tez tugmalar */}
           {!productQuery && (
-            <div className="flex gap-2 overflow-x-auto -mx-1 px-1 pb-1">
+            <div className="grid grid-rows-2 grid-flow-col auto-cols-max gap-2 overflow-x-auto -mx-1 px-1 pb-1">
               <button
                 onClick={() => setShowFreeItem(true)}
-                className="shrink-0 h-14 px-3 rounded-2xl border-2 border-dashed border-green-500 bg-green-50 text-green-800 text-sm font-bold text-left"
+                className="row-span-2 shrink-0 h-full px-3 rounded-2xl border-2 border-dashed border-green-500 bg-green-50 text-green-800 text-sm font-bold text-left"
               >
                 ➕ Mahsulot
                 <span className="block text-xs font-normal">narxni yozish</span>
               </button>
               {quickProducts.map((p) => (
-                <button key={p.id} onClick={() => addProduct(p)} className="shrink-0 h-14 px-3 rounded-2xl bg-white border text-sm font-semibold text-left">
-                  {p.name}
+                <button key={p.id} onClick={() => addProduct(p)} className="shrink-0 h-14 max-w-[10rem] px-3 rounded-2xl bg-white border text-sm font-semibold text-left">
+                  <span className="block truncate">{p.name}</span>
                   <span className="block text-xs font-normal text-gray-500">{won(productPrice(p))}</span>
                 </button>
               ))}
@@ -1571,13 +1571,13 @@ export default function PosPage() {
           </div>
 
           {/* Tez tugmalar */}
-          <div className="shrink-0 flex flex-wrap gap-2 max-h-36 overflow-auto">
+          <div className="shrink-0 flex flex-wrap content-start gap-2 max-h-[7.75rem] overflow-y-auto pr-1">
             <button
               onClick={(e) => {
                 (e.currentTarget as HTMLButtonElement).blur();
                 setShowFreeItem(true);
               }}
-              className="h-14 px-4 rounded-2xl border-2 border-dashed border-green-500 bg-green-50 text-green-800 font-bold shadow-sm active:scale-95 transition"
+              className="h-14 px-3 rounded-2xl border-2 border-dashed border-green-500 bg-green-50 text-green-800 text-sm font-bold text-left shadow-sm active:scale-95 transition"
             >
               ➕ Mahsulot
               <span className="block text-xs font-normal">narxni yozish · F6</span>
@@ -1591,12 +1591,14 @@ export default function PosPage() {
               <button
                 key={p.id}
                 onClick={() => (editQuick ? toggleQuick(p) : (addProduct(p), focusScan()))}
-                className={`h-14 px-4 rounded-2xl border font-semibold shadow-sm active:scale-95 transition ${
+                className={`h-14 max-w-[11rem] px-3 rounded-2xl border text-sm font-semibold text-left shadow-sm active:scale-95 transition ${
                   editQuick ? "bg-amber-50 border-amber-300" : "bg-white hover:bg-green-50"
                 }`}
               >
-                {editQuick && "✕ "}
-                {p.name}
+                <span className="block truncate">
+                  {editQuick && "✕ "}
+                  {p.name}
+                </span>
                 <span className="block text-xs font-normal text-gray-500">{won(productPrice(p))}</span>
               </button>
             ))}
