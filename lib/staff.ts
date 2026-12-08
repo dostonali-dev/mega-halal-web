@@ -6,6 +6,7 @@ export type Staff = {
   username: string;
   name: string;
   is_owner: boolean;
+  title?: string | null; // lavozim: Developer, Boshliq, Kassir… (bo'sh bo'lsa "Ega"/"Xodim")
   permissions: string[];
   is_active: boolean;
 };

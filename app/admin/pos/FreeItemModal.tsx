@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { num } from "@/lib/pos";
 
 // "Mahsulot" — shtrix-kodi yo'q yoki bazada yo'q tovarni narxini yozib qo'shish
@@ -9,6 +9,13 @@ export default function FreeItemModal({ onClose, onAdd }: { onClose: () => void;
   const [name, setName] = useState("");
   const [qty, setQty] = useState(1);
   const value = Number(price) || 0;
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  // Ochilganda orqadagi shtrix-kod maydonidan fokusni olib qo'yamiz —
+  // aks holda yozilgan raqamlar o'sha yerga tushadi
+  useEffect(() => {
+    (document.activeElement as HTMLElement | null)?.blur?.();
+  }, []);
 
   const press = (k: string) => {
     if (k === "C") return setPrice("");
@@ -21,13 +28,18 @@ export default function FreeItemModal({ onClose, onAdd }: { onClose: () => void;
     const onKey = (e: KeyboardEvent) => {
       // Enter/Esc orqa fondagi tugmani qayta bosib yubormasligi uchun
       if (e.key === "Enter" || e.key === "Escape") e.preventDefault();
-      if ((e.target as HTMLElement)?.tagName === "INPUT") {
+      if (e.target === nameRef.current) {
         if (e.key === "Enter") add();
         if (e.key === "Escape") onClose();
         return;
       }
-      if (/^[0-9]$/.test(e.key)) press(e.key);
-      else if (e.key === "Backspace") press("⌫");
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        press(e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        press("⌫");
+      }
       else if (e.key === "Enter") add();
       else if (e.key === "Escape") onClose();
     };
@@ -63,6 +75,7 @@ export default function FreeItemModal({ onClose, onAdd }: { onClose: () => void;
           ))}
         </div>
         <input
+          ref={nameRef}
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Nomi (ixtiyoriy) — masalan: Sabzavot"

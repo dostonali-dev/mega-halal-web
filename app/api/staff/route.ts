@@ -19,8 +19,9 @@ export async function POST(req: NextRequest) {
   const auth = await requireStaff(req, "owner");
   if (auth.error) return auth.error;
   try {
-    const { name, username, password, permissions } = (await req.json()) as {
+    const { name, username, password, permissions, title } = (await req.json()) as {
       name?: string;
+      title?: string;
       username?: string;
       password?: string;
       permissions?: string[];
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
     if (error || !created.user) return NextResponse.json({ error: error?.message || "Hisob yaratilmadi." }, { status: 500 });
     const { data: row, error: insErr } = await supabaseAdmin
       .from("staff")
-      .insert({ id: created.user.id, username: u, name: name.trim(), permissions: cleanPerms(permissions) })
+      .insert({ id: created.user.id, username: u, name: name.trim(), title: title?.trim() || null, permissions: cleanPerms(permissions) })
       .select("*")
       .single();
     if (insErr) {
@@ -54,7 +55,7 @@ export async function PATCH(req: NextRequest) {
   const auth = await requireStaff(req, "owner");
   if (auth.error) return auth.error;
   try {
-    const body = (await req.json()) as { id?: string; name?: string; permissions?: string[]; is_active?: boolean; password?: string };
+    const body = (await req.json()) as { id?: string; name?: string; title?: string; permissions?: string[]; is_active?: boolean; password?: string };
     if (!body.id) return NextResponse.json({ error: "id kerak." }, { status: 400 });
     const { data: target } = await supabaseAdmin.from("staff").select("*").eq("id", body.id).maybeSingle();
     if (!target) return NextResponse.json({ error: "Xodim topilmadi." }, { status: 404 });
@@ -76,6 +77,7 @@ export async function PATCH(req: NextRequest) {
     const patch: Record<string, unknown> = {};
     if (body.name?.trim()) patch.name = body.name.trim();
     if (body.permissions) patch.permissions = cleanPerms(body.permissions);
+    if (body.title !== undefined) patch.title = body.title.trim().slice(0, 30) || null;
     if (body.is_active !== undefined) patch.is_active = body.is_active;
     if (Object.keys(patch).length) {
       const { error } = await supabaseAdmin.from("staff").update(patch).eq("id", body.id);

@@ -47,32 +47,40 @@ type LastSale = {
   printed: boolean;
 };
 
-// ok — qisqa "pik" (skanerga o'xshash); xato — baland, ikki marta "bip-bop"
-// ogohlantirish, kassir boshini ko'tarmasdan ham "topilmadi"ni eshitsin
+// ok — aniq eshitiladigan "pik" (skaner ovoziga o'xshash, ekrandan bosib
+// qo'shilganda ham); xato — baland, to'rt marta "bip-bop" ogohlantirish.
+// Bitta AudioContext qayta ishlatiladi — har safar yangisini ochish kechikadi
+// va brauzer cheklovlariga uriladi.
+let audioCtx: AudioContext | null = null;
 function beep(ok: boolean) {
   try {
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
+    if (!audioCtx || audioCtx.state === "closed") {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    const ctx = audioCtx;
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
     const tone = (freq: number, start: number, dur: number, type: OscillatorType, vol: number) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
       o.type = type;
       o.frequency.value = freq;
-      g.gain.setValueAtTime(vol, ctx.currentTime + start);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + start + dur);
+      const t0 = ctx.currentTime + 0.01 + start;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.005);
+      g.gain.setValueAtTime(vol, t0 + dur * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + start);
-      o.stop(ctx.currentTime + start + dur);
+      o.start(t0);
+      o.stop(t0 + dur + 0.02);
     };
     if (ok) {
-      tone(1200, 0, 0.07, "sine", 0.08);
-      setTimeout(() => ctx.close(), 200);
+      tone(2400, 0, 0.09, "square", 0.12);
     } else {
-      tone(880, 0, 0.16, "square", 0.18);
-      tone(440, 0.2, 0.16, "square", 0.18);
-      tone(880, 0.45, 0.16, "square", 0.18);
-      tone(440, 0.65, 0.3, "square", 0.18);
-      setTimeout(() => ctx.close(), 1200);
+      tone(880, 0, 0.16, "square", 0.22);
+      tone(440, 0.2, 0.16, "square", 0.22);
+      tone(880, 0.45, 0.16, "square", 0.22);
+      tone(440, 0.65, 0.3, "square", 0.22);
     }
   } catch {
     /* ovoz shart emas */

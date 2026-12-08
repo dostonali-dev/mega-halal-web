@@ -150,8 +150,8 @@ export default function NewProductPage() {
 
   return (
     <main className="p-6 md:p-10">
-      <Link href="/admin" aria-label="Menyu" className="inline-flex items-center justify-center w-11 h-11 rounded-full flex-shrink-0" style={{ backgroundColor: "#dcfce7" }}>
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#15803d" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <Link href="/admin" aria-label="Menyu" className="inline-flex items-center justify-center w-11 h-11 rounded-full flex-shrink-0" style={{ backgroundColor: "#ffffff", boxShadow: "0 6px 16px rgba(108,92,231,0.15)" }}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#6c5ce7" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
           <path d="M15 18l-6-6 6-6" />
         </svg>
       </Link>
@@ -215,7 +215,7 @@ export default function NewProductPage() {
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 font-bold pointer-events-none text-sm">₩</span>
             </div>
           ) : (
-            <p className="text-xs text-gray-400 mt-1 px-1">Saytda ham magazin narxi turadi{price ? ` (${Number(price).toLocaleString()}₩)` : ""}.</p>
+            <p className="text-xs text-gray-400 mt-1 px-1">Saytdagi narx magazin narxidan hisoblanadi (Menejer → 🌐 Onlayn narx: ustama foizi).</p>
           )}
         </div>
 

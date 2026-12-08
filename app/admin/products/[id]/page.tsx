@@ -299,7 +299,7 @@ export default function AdminEditProductPage() {
               <span className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 font-bold pointer-events-none text-sm">₩</span>
             </div>
           ) : (
-            <p className="text-xs text-gray-400 mt-1 px-1">Saytda ham magazin narxi turadi{price ? ` (${Number(price).toLocaleString()}₩)` : ""}.</p>
+            <p className="text-xs text-gray-400 mt-1 px-1">Saytdagi narx magazin narxidan hisoblanadi (Menejer → 🌐 Onlayn narx: ustama foizi).</p>
           )}
         </div>
 

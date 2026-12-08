@@ -372,6 +372,10 @@ export default function OrdersPage() {
                       className="flex-1 p-4 flex items-center justify-between text-left min-w-0"
                     >
                       <div className="flex items-center gap-3 min-w-0">
+                        {order.address_image && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={order.address_image} alt="manzil" title="Manzil rasmi" className="w-10 h-10 object-cover rounded-lg border flex-shrink-0" />
+                        )}
                         {order.receipt_image && (
                           <img src={order.receipt_image} alt="chek" className="w-10 h-10 object-cover rounded-lg border flex-shrink-0" />
                         )}
@@ -422,6 +426,18 @@ export default function OrdersPage() {
                 </span>
               </div>
               <p className="text-black">📍 {detailOrder.address}</p>
+              {detailOrder.address_image && (
+                <div className="mt-2 mb-2">
+                  <p className="text-xs text-gray-500 mb-1">🗺 Mijoz manzilni rasm bilan yuborgan (kattalashtirish uchun bosing)</p>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={detailOrder.address_image}
+                    alt="manzil rasmi"
+                    className="w-full max-h-72 object-contain rounded-xl border bg-white cursor-zoom-in"
+                    onClick={() => setZoomedImage(detailOrder.address_image)}
+                  />
+                </div>
+              )}
               <p className="text-black">📞 {detailOrder.phone}</p>
               {detailOrder.note && <p className="mt-1 text-gray-700">📝 {detailOrder.note}</p>}
 

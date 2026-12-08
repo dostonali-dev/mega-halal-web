@@ -112,7 +112,7 @@ export default function AdminPage() {
         .select("id, customer_name, total, status, created_at")
         .order("id", { ascending: false })
         .limit(30)
-        .then(({ data }) => data && setOrders(data as Order[]));
+        .then(({ data }) => Array.isArray(data) && setOrders(data as Order[]));
     load();
     const id = setInterval(load, 60_000);
     return () => clearInterval(id);
@@ -174,8 +174,8 @@ export default function AdminPage() {
               {staff?.name || "—"}
             </div>
           </div>
-          <span className="text-xs font-bold px-2.5 py-1 rounded-full shrink-0" style={staff?.is_owner ? { background: "#efecff", color: C.violet } : { background: "#e3f8f0", color: "#059669" }}>
-            {staff?.is_owner ? "Ega" : "Xodim"}
+          <span className="text-xs font-bold px-2.5 py-1 rounded-full shrink-0" style={staff?.is_owner || staff?.title ? { background: "#efecff", color: C.violet } : { background: "#e3f8f0", color: "#059669" }}>
+            {staff?.title || (staff?.is_owner ? "Ega" : "Xodim")}
           </span>
         </div>
 

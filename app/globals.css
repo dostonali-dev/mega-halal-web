@@ -258,3 +258,5 @@ body:has(.admin-page-shell) .admin-safe-top { background-color: #eef0fb !importa
 .mega-lav input::placeholder { color: #a5a3c9 !important; }
 body:has(.mega-lav) { background-color: #eef0fb !important; }
 body:has(.mega-lav) .admin-safe-top { background-color: #eef0fb !important; }
+/* Eski qora mavzuda "bg-gray-100 text-white" tugmalar — yorug' fonda o'qilsin */
+.admin-page-shell :is(.bg-gray-50, .bg-gray-100, .bg-gray-200).text-white:not(.pos-shell *) { color: #5f5c8a !important; }

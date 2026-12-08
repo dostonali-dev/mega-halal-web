@@ -46,13 +46,13 @@ export default function SalesHero() {
 
   const now = hourNow();
   const { hours, lines } = useMemo(() => {
-    const all = reps.flatMap((r) => r?.by_hour.map((x) => x.h) ?? []);
+    const all = reps.flatMap((r) => r?.by_hour?.map((x) => x.h) ?? []);
     const lo = Math.min(9, ...all);
     const hi = Math.max(22, ...all);
     const hours: number[] = [];
     for (let h = lo; h <= hi; h++) hours.push(h);
     const lines = reps.map((r, i) => {
-      const m = new Map(r?.by_hour.map((x) => [x.h, Number(x.sum)]) ?? []);
+      const m = new Map(r?.by_hour?.map((x) => [x.h, Number(x.sum)]) ?? []);
       let acc = 0;
       const pts = hours.map((h) => (acc += m.get(h) || 0));
       if (i !== 0) return pts;
@@ -61,8 +61,8 @@ export default function SalesHero() {
     return { hours, lines };
   }, [reps, now]);
 
-  const today = Number(reps[0]?.summary.revenue || 0);
-  const cnt = reps[0]?.summary.count || 0;
+  const today = Number(reps[0]?.summary?.revenue || 0);
+  const cnt = reps[0]?.summary?.count || 0;
   const ySame = lines[1] && lines[0] && now >= (hours[0] ?? 0) ? lines[1][Math.min(lines[0].length, lines[1].length) - 1] : 0;
   const delta = ySame > 0 ? ((today - ySame) / ySame) * 100 : null;
 
@@ -118,10 +118,10 @@ export default function SalesHero() {
               <span style={{ color: "rgba(255,255,255,0.85)" }}>{SERIES[i].label}</span>
             </div>
             <div className="font-bold tabular-nums" style={{ color: "#fff" }}>
-              {reps[i] ? won(Number(reps[i]!.summary.revenue)) : "…"}
+              {reps[i] ? won(Number(reps[i]!.summary?.revenue)) : "…"}
             </div>
             <div className="text-xs" style={{ color: "rgba(255,255,255,0.7)" }}>
-              {reps[i]?.summary.count ?? 0} chek
+              {reps[i]?.summary?.count ?? 0} chek
             </div>
           </div>
         ))}
