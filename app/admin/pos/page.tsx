@@ -25,6 +25,7 @@ import { ReceiptData, desktopBridge, printReceipt } from "@/lib/posReceipt";
 import PosCameraScanner from "@/components/PosCameraScanner";
 import { useStaff } from "@/components/StaffGate";
 import { PosShift, fetchOpenShift, printHtml80, shiftReceiptHtml } from "@/lib/posShift";
+import { lookupScan } from "@/lib/barcode";
 import { ScaleItem, fetchScaleData, findScaleItem, parseFormats, parseScaleCode } from "@/lib/scale";
 import { CloseShiftModal, ForeignShiftModal, OpenShiftModal, ShiftClosedModal } from "./ShiftModals";
 import PaymentModal, { PaymentResult } from "./PaymentModal";
@@ -452,9 +453,9 @@ export default function PosPage() {
 
   // Shtrix-kod bo'yicha mahsulotni topib savatga qo'shadi (skaner va kamera uchun umumiy)
   const scanCode = (raw: string): { ok: boolean; label: string } => {
-    const code = raw.trim();
-    if (!code) return { ok: false, label: "" };
-    const p = barcodeMap.get(code);
+    if (!raw.trim()) return { ok: false, label: "" };
+    // Skaner qo'shgan "F"/"]E0" kabi belgilarni tozalab ham qidiramiz
+    const { item: p, code } = lookupScan(barcodeMap, raw);
     if (p) {
       addProduct(p);
       return { ok: true, label: `${p.name} — ${won(productPrice(p))}` };

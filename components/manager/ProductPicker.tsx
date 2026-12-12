@@ -1,5 +1,6 @@
 "use client";
 
+import { lookupScan } from "@/lib/barcode";
 import { useMemo, useRef, useState } from "react";
 import { MProduct, fmt, storePrice } from "@/lib/manager";
 
@@ -39,9 +40,8 @@ export default function ProductPicker({
   };
 
   const submit = () => {
-    const code = q.trim();
-    if (!code) return;
-    const exact = byCode.get(code);
+    if (!q.trim()) return;
+    const { item: exact, code } = lookupScan(byCode, q);
     if (exact) return pick(exact);
     if (/^\d{6,}$/.test(code) && onUnknownBarcode) {
       onUnknownBarcode(code);
