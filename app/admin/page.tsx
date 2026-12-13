@@ -158,7 +158,22 @@ export default function AdminPage() {
               Mega admin
             </span>
           </div>
-          <AdminNotificationBell light />
+          <div className="flex items-center gap-2.5">
+            {can("quick_add") && (
+              <Link
+                href="/admin/quick-add"
+                aria-label="Tez mahsulot qo'shish"
+                title="Tez mahsulot qo'shish"
+                className="w-11 h-11 rounded-full flex items-center justify-center active:scale-95 transition"
+                style={{ background: "linear-gradient(145deg,#8b7cf6,#5a49d6)", color: "#fff", boxShadow: "0 8px 20px rgba(108,92,231,0.35)" }}
+              >
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </Link>
+            )}
+            <AdminNotificationBell light />
+          </div>
         </div>
 
         {/* Kim kirgan */}

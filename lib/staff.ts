@@ -14,6 +14,7 @@ export type Staff = {
 export const PERMISSIONS: { key: string; label: string; desc: string }[] = [
   { key: "pos", label: "Kassa", desc: "Sotish, tarix, chek, mijoz tanlash, qarz to'lovini qabul qilish" },
   { key: "pos_cancel", label: "Chekni bekor qilish", desc: "Tarixdan chekni bekor qilish (pulni qaytarish)" },
+  { key: "quick_add", label: "Tez mahsulot qo'shish", desc: "Bosh sahifadagi ➕: faqat nomi, shtrix-kodi va narxi bilan tez qo'shish" },
   { key: "products", label: "Mahsulotlar", desc: "Mahsulot qo'shish, narx o'zgartirish, kategoriyalar, Excel import" },
   { key: "orders", label: "Onlayn buyurtmalar", desc: "Saytdan kelgan buyurtmalar, holatini o'zgartirish" },
   { key: "customers", label: "Mijozlar", desc: "Mijozlar ro'yxati, bonus berish, parolni tiklash" },
@@ -25,6 +26,7 @@ export const PERMISSIONS: { key: string; label: string; desc: string }[] = [
 export function pathPermission(pathname: string): string {
   const p = pathname.replace(/\/+$/, "");
   if (p.startsWith("/admin/staff")) return "owner";
+  if (p.startsWith("/admin/quick-add")) return "quick_add";
   if (p.startsWith("/admin/pos-ads")) return "marketing";
   if (p.startsWith("/admin/pos")) return "pos";
   if (p.startsWith("/admin/manager/reports")) return "reports";

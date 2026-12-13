@@ -4,6 +4,9 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { supabase } from "@/lib/supabase";
 import { fetchAllRows } from "@/lib/fetchAllRows";
 
+// Faqat admin/kassada ko'rinadigan kategoriyalar (mijozlar ilovasida yashiriladi)
+const isAdminOnlyCategory = (name: unknown) => typeof name === "string" && /vaqtincha/i.test(name);
+
 export type Product = {
   id: number;
   name: string;
@@ -89,7 +92,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         // "hidden" ustuni bazada bo'lmasa ham xatolik chiqmasligi uchun
         // client tomonda filtrlaymiz (mijozlarga yashirilgan mahsulotlar ko'rinmasin).
-        const filtered = data.filter((p: any) => p.hidden !== true);
+        // "Vaqtincha umumiy" kategoriyasi (xodimlar tez qo'shgan, narxi taxminiy
+        // mahsulotlar) faqat adminda va kassada ko'rinadi — mijozlarga emas.
+        const filtered = data.filter((p: any) => p.hidden !== true && !isAdminOnlyCategory(p.category));
         if (filtered.length === 0 && attempt < 3) {
           setTimeout(() => loadProducts(attempt + 1), 1500);
           return;
@@ -149,7 +154,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (attempt < 3) setTimeout(() => loadCategories(attempt + 1), 1500);
         return;
       }
-      const rows = data || [];
+      const rows = (data || []).filter((c: any) => !isAdminOnlyCategory(c.name));
       if (rows.length === 0 && attempt < 3) {
         setTimeout(() => loadCategories(attempt + 1), 1500);
         return;

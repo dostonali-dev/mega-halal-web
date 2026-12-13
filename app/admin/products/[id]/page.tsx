@@ -1,5 +1,6 @@
 "use client";
 
+import BarcodeField from "@/components/BarcodeField";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -368,7 +369,7 @@ export default function AdminEditProductPage() {
         </div>
         <div>
           <label className="text-xs font-bold text-gray-500 px-1 mb-1 block">Mahsulot kodi / barkod (faqat siz ko'rasiz, mijozga ko'rinmaydi)</label>
-          <input type="text" value={productCode} onChange={(e) => setProductCode(e.target.value)} className="w-full border p-3 rounded-xl bg-yellow-50 text-black" />
+          <BarcodeField value={productCode} onChange={setProductCode} inputClassName="border p-3 rounded-xl bg-yellow-50 text-black" />
         </div>
         <div>
           <label className="text-xs font-bold text-gray-500 px-1 mb-1 block">Chegirma narxi (ixtiyoriy)</label>
