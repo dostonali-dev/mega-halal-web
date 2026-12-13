@@ -31,6 +31,18 @@ export default function FreeItemModal({ onClose, onAdd }: { onClose: () => void;
       if (e.target === nameRef.current) {
         if (e.key === "Enter") add();
         if (e.key === "Escape") onClose();
+        // Tab — nomdan qaytib narxni yozishga
+        if (e.key === "Tab") {
+          e.preventDefault();
+          nameRef.current?.blur();
+        }
+        return;
+      }
+      // Tab — narxdan keyin nomini yozishga o'tish
+      if (e.key === "Tab") {
+        e.preventDefault();
+        nameRef.current?.focus();
+        nameRef.current?.select();
         return;
       }
       if (/^[0-9]$/.test(e.key)) {
@@ -78,7 +90,7 @@ export default function FreeItemModal({ onClose, onAdd }: { onClose: () => void;
           ref={nameRef}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Nomi (ixtiyoriy) — masalan: Sabzavot"
+          placeholder="Nomi (ixtiyoriy, Tab) — masalan: Sabzavot"
           className="w-full h-11 rounded-xl border-2 px-3 select-text"
         />
         <div className="flex items-center gap-2">
