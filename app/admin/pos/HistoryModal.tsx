@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { addSeoulDays, formatSeoulDateTime, seoulDateToUTCISOStart, todaySeoulDateKey } from "@/lib/dateUtils";
 import { PAYMENT_LABELS, PaymentMethod, formatQty, won } from "@/lib/pos";
 import { printReceipt } from "@/lib/posReceipt";
+import { dayReportHtml, printHtml80 } from "@/lib/posShift";
 
 type Sale = {
   id: number;
@@ -126,6 +127,16 @@ export default function HistoryModal({
   }, {});
   const cancelledCount = filtered.length - valid.length;
 
+  // Tanlangan kun/davr hisobotini 80mm chek qilib chiqarish
+  const [reportBusy, setReportBusy] = useState(false);
+  const printDayReport = async () => {
+    setReportBusy(true);
+    const { data, error } = await supabase.rpc("pos_report", { p_from: from, p_to: to });
+    setReportBusy(false);
+    if (error || !data) return alert("Hisobot olinmadi: " + (error?.message || ""));
+    printHtml80(dayReportHtml(data, from, to, storeName, staffName));
+  };
+
   const reprint = async (s: Sale) => {
     const its = await loadItems(s.id);
     printReceipt({
@@ -192,7 +203,17 @@ export default function HistoryModal({
       <div className="bg-white text-gray-900 rounded-3xl shadow-2xl w-full max-w-4xl h-[92vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 shrink-0">
           <h2 className="text-xl font-bold">Savdolar tarixi</h2>
-          <button onClick={onClose} className="w-10 h-10 rounded-xl bg-gray-100">✕</button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={printDayReport}
+              disabled={reportBusy}
+              className="h-10 px-4 rounded-xl bg-gray-900 text-white font-semibold disabled:opacity-50"
+              title="Tanlangan kun (davr) bo'yicha hisobotni chek qilib chiqarish"
+            >
+              {reportBusy ? "…" : from === to ? "🧾 Kunlik hisobot cheki" : "🧾 Davr hisobot cheki"}
+            </button>
+            <button onClick={onClose} className="w-10 h-10 rounded-xl bg-gray-100">✕</button>
+          </div>
         </div>
 
         {/* Filtrlar */}
