@@ -130,6 +130,9 @@ export default function PosPage() {
     return localStorage.getItem(ACTIVE_KEY) || "";
   });
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [globalBonusPct, setGlobalBonusPct] = useState(0.5);
+  // Mijozning bonus foizi: o'ziniki bo'lsa o'sha, bo'lmasa umumiy
+  const bonusPctOf = (c: PosCustomer | null | undefined) => (c?.bonus_percent != null ? Number(c.bonus_percent) : globalBonusPct);
 
   const [scanValue, setScanValue] = useState("");
   const [productQuery, setProductQuery] = useState("");
@@ -258,9 +261,10 @@ export default function PosPage() {
           .select("id", { count: "exact", head: true })
           .neq("status", "cancelled")
           .gte("created_at", seoulDateToUTCISOStart(todaySeoulDateKey())),
-        supabase.from("pos_settings").select("store_name").eq("id", 1).maybeSingle(),
+        supabase.from("pos_settings").select("store_name, bonus_percent").eq("id", 1).maybeSingle(),
       ]);
       if (settingsRes.data?.store_name) setStoreName(settingsRes.data.store_name);
+      if (settingsRes.data?.bonus_percent != null) setGlobalBonusPct(Number(settingsRes.data.bonus_percent) || 0);
       fetchScaleData().then((d) => {
         setScaleItems(d.items);
         setScaleFormats(d.formats);
@@ -655,6 +659,8 @@ export default function PosPage() {
 
   // --- Raqamli klaviatura ---
   const selectedLine = active?.lines.find((l) => l.key === selectedKey) || null;
+  // Qator tanlangan va shtrix maydonida kichik son (1–3 xona) — Enter miqdorni o'zgartiradi
+  const qtyMode = !!selectedLine && /^\d{1,3}([.,]\d{1,3})?$/.test(scanValue.trim());
 
   const pressPad = (k: string) => {
     if (padTarget === "customer") {
@@ -931,6 +937,7 @@ export default function PosPage() {
       {editCustomer && (
         <EditDiscountModal
           customer={editCustomer}
+          globalBonusPct={globalBonusPct}
           onClose={() => setEditCustomer(null)}
           onSaved={(c) => {
             upsertCustomer(c);
@@ -1080,7 +1087,7 @@ export default function PosPage() {
               <div className="font-bold truncate">{customer ? customer.name : "Mehmon"}</div>
               <div className="text-xs text-gray-500">
                 {customer
-                  ? `${Number(customer.discount_percent) || 0}% · bonus ${num(customer.bonus_balance)}${Number(customer.debt_balance) > 0 ? ` · qarz ${num(customer.debt_balance)}` : ""}`
+                  ? `${Number(customer.discount_percent) ? `chegirma ${Number(customer.discount_percent)}% · ` : ""}bonus ${bonusPctOf(customer)}% (${num(customer.bonus_balance)})${Number(customer.debt_balance) > 0 ? ` · qarz ${num(customer.debt_balance)}` : ""}`
                   : "Mijoz tanlash uchun bosing"}
               </div>
             </div>
@@ -1252,7 +1259,7 @@ export default function PosPage() {
                 {customer && (
                   <div className="flex gap-2">
                     <button onClick={() => setEditCustomer(customer)} className="flex-1 h-11 rounded-xl bg-gray-100 text-sm font-semibold">
-                      Chegirma: {Number(customer.discount_percent) || 0}%
+                      Chegirma {Number(customer.discount_percent) || 0}% · Bonus {bonusPctOf(customer)}%
                     </button>
                     <button onClick={() => setDebtCustomer(customer)} className="flex-1 h-11 rounded-xl bg-red-50 text-red-700 text-sm font-semibold">
                       Qarz: {num(customer.debt_balance)}
@@ -1449,6 +1456,7 @@ export default function PosPage() {
                 </div>
               )}
             </div>
+            <div className="relative">
             <input
               ref={scanRef}
               autoFocus
@@ -1472,9 +1480,19 @@ export default function PosPage() {
                   else typingStats.current = { first: st.first, last: now, count: st.count + 1 };
                 }
               }}
-              placeholder="▥ Shtrix-kodni skanerlang..."
-              className="pos-scan w-full h-14 rounded-2xl border-2 border-blue-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100 outline-none px-4 text-lg bg-white select-text"
+              placeholder={selectedLine ? `▥ Skanerlang · yoki son yozib Enter — «${selectedLine.name}» miqdori` : "▥ Shtrix-kodni skanerlang..."}
+              className={`pos-scan w-full h-14 rounded-2xl border-2 outline-none px-4 text-lg bg-white select-text ${
+                qtyMode ? "border-amber-500 ring-4 ring-amber-100" : "border-blue-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+              }`}
             />
+            {qtyMode && selectedLine && (
+              // Kassir son yozayotganini aniq ko'rsatamiz: Enter bosilsa shu qatorning miqdori bo'ladi
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 max-w-[70%] flex items-center gap-2 px-3 h-10 rounded-xl bg-amber-500 text-white text-sm font-bold pointer-events-none">
+                <span className="truncate">«{selectedLine.name}»</span>
+                <span className="shrink-0">miqdori → {scanValue.trim().replace(",", ".")} · Enter ⏎</span>
+              </div>
+            )}
+            </div>
           </div>
 
           {/* Savat jadvali */}
@@ -1646,8 +1664,10 @@ export default function PosPage() {
               </div>
               <div className="grid grid-cols-3 gap-2 mt-2 text-center">
                 <button onClick={() => setEditCustomer(customer)} className="rounded-xl bg-white p-2">
-                  <div className="text-xs text-gray-400">Chegirma</div>
-                  <div className="font-bold">{Number(customer.discount_percent) || 0}%</div>
+                  <div className="text-xs text-gray-400">Chegirma · bonus</div>
+                  <div className="font-bold">
+                    {Number(customer.discount_percent) || 0}% · <span className="text-green-700">{bonusPctOf(customer)}%</span>
+                  </div>
                 </button>
                 <div className="rounded-xl bg-white p-2">
                   <div className="text-xs text-gray-400">Bonus</div>

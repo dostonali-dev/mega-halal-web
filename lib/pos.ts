@@ -19,7 +19,8 @@ export type PosCustomer = {
   id: string;
   name: string;
   phone: string;
-  discount_percent?: number | null;
+  discount_percent?: number | null; // chegirma — xariddan darhol ayiriladi
+  bonus_percent?: number | null; // bonus — hisobga to'planadi (bo'sh: umumiy foiz)
   bonus_balance?: number | null;
   debt_balance?: number | null;
 };

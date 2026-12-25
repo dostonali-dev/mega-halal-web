@@ -90,38 +90,85 @@ export function NewCustomerModal({ onClose, onCreated }: { onClose: () => void; 
   );
 }
 
+// Mijozning chegirmasi va bonusi.
+// Chegirma — xariddan DARHOL ayiriladi (masalan doimiy ulgurji mijoz).
+// Bonus — xariddan mijoz hisobiga TO'PLANADI, keyin to'lovda ishlatadi.
 export function EditDiscountModal({
   customer,
+  globalBonusPct = 0.5,
   onClose,
   onSaved,
 }: {
   customer: PosCustomer;
+  globalBonusPct?: number;
   onClose: () => void;
   onSaved: (c: PosCustomer) => void;
 }) {
   const [discount, setDiscount] = useState(String(customer.discount_percent ?? 0));
+  const [bonus, setBonus] = useState(customer.bonus_percent != null ? String(customer.bonus_percent) : "");
   const [busy, setBusy] = useState(false);
 
+  const clamp = (v: string) => Math.min(Math.max(Number(v.replace(",", ".")) || 0, 0), 100);
+  const discountV = clamp(discount);
+  const bonusV = bonus.trim() === "" ? null : clamp(bonus);
+  const effBonus = bonusV ?? globalBonusPct;
+  const ex = 10000;
+
   const save = async () => {
-    const value = Math.min(Math.max(Number(discount) || 0, 0), 100);
     setBusy(true);
-    const { error } = await supabase.from("profiles").update({ discount_percent: value }).eq("id", customer.id);
+    const { error } = await supabase.from("profiles").update({ discount_percent: discountV, bonus_percent: bonusV }).eq("id", customer.id);
     setBusy(false);
-    if (error) return alert("Xato: " + error.message);
-    onSaved({ ...customer, discount_percent: value });
+    if (error)
+      return alert(
+        "Xato: " + error.message + (error.message.includes("bonus_percent") ? "\n\nAvval Supabase'da supabase_migration_customer_bonus.sql ni ishga tushiring." : "")
+      );
+    onSaved({ ...customer, discount_percent: discountV, bonus_percent: bonusV });
   };
 
   return (
-    <Shell title={`${customer.name} — chegirma`} onClose={onClose}>
-      <div className="space-y-4">
-        <div className="flex gap-2 flex-wrap">
-          {[0, 0.5, 1, 2, 3, 5].map((p) => (
-            <button key={p} onClick={() => setDiscount(String(p))} className={`h-12 px-4 rounded-xl text-lg ${String(p) === discount ? "bg-green-600 text-white" : "bg-gray-100"}`}>
-              {p}%
+    <Shell title={`${customer.name} — chegirma va bonus`} onClose={onClose}>
+      <div className="space-y-5">
+        <div className="rounded-2xl border-2 border-green-200 bg-green-50 p-4 space-y-3">
+          <div>
+            <div className="font-bold text-green-800">🎁 Bonus — hisobiga to&apos;planadi</div>
+            <div className="text-xs text-green-700">Xarid narxi o&apos;zgarmaydi. Bonus mijozning hisobiga yig&apos;iladi, keyingi xaridlarda pul o&apos;rnida ishlatadi.</div>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <button
+              onClick={() => setBonus("")}
+              className={`h-11 px-3 rounded-xl text-sm font-semibold ${bonus.trim() === "" ? "bg-green-600 text-white" : "bg-white"}`}
+            >
+              Umumiy ({globalBonusPct}%)
             </button>
-          ))}
+            {[0.5, 1, 2, 3, 5].map((p) => (
+              <button key={p} onClick={() => setBonus(String(p))} className={`h-11 px-3 rounded-xl text-lg ${bonusV === p ? "bg-green-600 text-white" : "bg-white"}`}>
+                {p}%
+              </button>
+            ))}
+          </div>
+          <input className={inputCls} inputMode="decimal" placeholder={`Umumiy: ${globalBonusPct}%`} value={bonus} onChange={(e) => setBonus(e.target.value)} />
         </div>
-        <input className={inputCls} inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+
+        <div className="rounded-2xl border-2 border-gray-200 p-4 space-y-3">
+          <div>
+            <div className="font-bold">🏷 Chegirma — darhol ayiriladi</div>
+            <div className="text-xs text-gray-500">Har bir xariddan shu foiz darhol kamaytiriladi. Odatda 0% qoladi.</div>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            {[0, 1, 2, 3, 5, 10].map((p) => (
+              <button key={p} onClick={() => setDiscount(String(p))} className={`h-11 px-3 rounded-xl text-lg ${discountV === p ? "bg-gray-900 text-white" : "bg-gray-100"}`}>
+                {p}%
+              </button>
+            ))}
+          </div>
+          <input className={inputCls} inputMode="decimal" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+        </div>
+
+        <div className="rounded-xl bg-slate-50 p-3 text-sm">
+          Masalan {ex.toLocaleString("en-US")}₩ lik xarid: mijoz to&apos;laydi <b>{Math.round(ex * (1 - discountV / 100)).toLocaleString("en-US")}₩</b>, hisobiga
+          tushadi <b className="text-green-700">+{Math.floor((ex * (1 - discountV / 100) * effBonus) / 100).toLocaleString("en-US")}₩ bonus</b>
+        </div>
+
         <button onClick={save} disabled={busy} className="w-full h-14 rounded-2xl bg-green-600 disabled:bg-gray-300 text-white text-lg font-bold">
           Saqlash
         </button>

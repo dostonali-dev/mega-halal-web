@@ -1,6 +1,7 @@
 "use client";
 
 import BarcodeField from "@/components/BarcodeField";
+import { ProductMoves, ProductSales } from "@/components/admin/ProductInsights";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -56,6 +57,10 @@ export default function AdminEditProductPage() {
 
   const [checkedLogin, setCheckedLogin] = useState(false);
   const [loading, setLoading] = useState(true);
+  // Bo'limlar: ma'lumot (tahrirlash) / sotuv tarixi / ombor harakati
+  const [tab, setTab] = useState<"info" | "sales" | "moves">(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "sales" ? "sales" : "info"
+  );
   const [notFound, setNotFound] = useState(false);
   const [categoriesList, setCategoriesList] = useState<Category[]>([]);
   const [productOptions, setProductOptions] = useState<ProductOption[]>([]);
@@ -240,7 +245,32 @@ export default function AdminEditProductPage() {
           <path d="M15 18l-6-6 6-6" />
         </svg>
       </button>
-      <h1 className="text-3xl font-bold mt-3 mb-6">Mahsulotni tahrirlash</h1>
+      <h1 className="text-2xl font-bold mt-3">{name || "Mahsulot"}</h1>
+      <p className="text-sm text-gray-500 mb-4 tabular-nums">{productCode || "shtrix-kodsiz"}</p>
+
+      <div className="flex gap-1 mb-5 max-w-md rounded-2xl p-1" style={{ background: "#e9e7fb" }}>
+        {(
+          [
+            ["info", "✏️ Ma'lumot"],
+            ["sales", "📈 Sotuv"],
+            ["moves", "📦 Harakat"],
+          ] as const
+        ).map(([k, l]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className="flex-1 h-11 rounded-xl text-sm font-bold transition"
+            style={tab === k ? { background: "#fff", color: "#5a49d6", boxShadow: "0 4px 12px rgba(108,92,231,0.15)" } : { color: "#8a87b5" }}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+
+      {tab === "sales" && <ProductSales productId={productId} stock={stock !== "" ? Number(stock) : null} storePrice={Number(price) || 0} costPrice={costPrice ? Number(costPrice) : null} />}
+      {tab === "moves" && <ProductMoves productId={productId} />}
+
+      <div style={{ display: tab === "info" ? undefined : "none" }}>
 
       <div className="max-w-md space-y-4 bg-gray-50 border rounded-xl p-4">
         <div>
@@ -424,6 +454,7 @@ export default function AdminEditProductPage() {
             Bekor qilish
           </button>
         </div>
+      </div>
       </div>
     </main>
   );
